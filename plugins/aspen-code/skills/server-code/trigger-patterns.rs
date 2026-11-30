@@ -1,16 +1,10 @@
-//! Trigger patterns for the aspen-crm release `aspen init` pins and the 26.4.1 platform objects.
+//! Trigger patterns for the pinned release's `aspen-crm` and platform objects.
 //!
-//! This file is a complete `src/lib.rs`. It builds as-is (`cargo build --release --locked`)
-//! against the crate `aspen init` scaffolds, given `jiff = "0.2"` in `Cargo.toml` and the
-//! registration below as `aspen.server.json`. Every entry there needs its `impl` here, so drop the
-//! entries you do not copy. Copy the `helpers` block once, then the ONE handler closest to what you
-//! need. The handlers follow the SDK source and the platform object metadata. None has been
-//! deployed in this form, so prove yours with a record round-trip.
-//!
-//! Registration these handlers expect in `aspen.server.json`. Event strings are exactly these
-//! six: before_insert, after_insert, before_update, after_update, before_delete, after_delete.
-//! `entrypoints!` rejects any other string at compile time. `object` is not checked: a typo, or a
-//! `_p` object that triggers are not enabled on, compiles, deploys and never fires.
+//! A complete `src/lib.rs`. It builds as-is (`cargo build --release --locked`) against the crate
+//! `aspen init` scaffolds, given `jiff = "0.2"` and `rust_decimal = "1"` in `Cargo.toml` (then
+//! `cargo update --workspace`) and the registration below as `aspen.server.json`. Every entry there
+//! needs its `impl` here, so drop the entries you do not copy. Copy the `helpers` block once, then
+//! the handler closest to your case. None has been deployed in this form.
 //!
 //! ```json
 //! {
@@ -20,20 +14,13 @@
 //!     { "name": "opp_won_brief_c",       "object": "opportunity_p",     "events": ["before_update", "after_update"] },
 //!     { "name": "opp_motion_sync_c",     "object": "opportunity_p",     "events": ["after_insert", "after_update"] },
 //!     { "name": "org_health_c",          "object": "org_c",             "events": ["before_insert", "before_update"] },
-//!     { "name": "champion_exit_c",       "object": "contact_role_p",    "events": ["before_delete"] },
+//!     { "name": "champion_guard_c",      "object": "contact_role_p",    "events": ["before_delete"] },
 //!     { "name": "opp_close_rules_c",     "object": "opportunity_p",     "events": ["before_insert", "before_update"] },
 //!     { "name": "case_escalation_c",     "object": "case_p",
 //!       "events": ["before_insert", "before_update", "after_insert", "after_update"] }
 //!   ]
 //! }
 //! ```
-//!
-//! The rules every handler follows:
-//! - Never write to the records the trigger is running on. The platform refuses that nested
-//!   write, and the user's whole save fails. A value on the record itself is set in
-//!   `before_insert`/`before_update` with `record.set`, so it lands in the same write.
-//! - Collect work across the whole batch, then issue at most one insert and one update per
-//!   object type. A batch of N records is one round trip, not N.
 
 use std::collections::{HashMap, HashSet};
 
@@ -48,26 +35,25 @@ use aspen_crm::services::record::{BatchProcessed, InsertRequest, RecordInput, Up
 use aspen_crm::services::PlatformServices;
 use aspen_crm::types::{Decimal, Uuid};
 use jiff::{Span, Timestamp};
+use rust_decimal::Decimal as Dec;
 
 aspen_crm::entrypoints!(Entrypoints);
 
 struct Entrypoints;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-// Copy this whole block. Each function exists because the raw match is long and the
-// variant that comes back is not the one you would guess.
+// Copy this whole block.
 
-/// Today plus `days`, as the calendar `Date` a `date` field wants. `Timestamp + Span::days`
-/// compiles and then fails at runtime ("units of hours or smaller"), so convert first.
-fn today_plus_days(days: i64) -> jiff::civil::Date {
+/// Today plus `days`, as the calendar `Date` a `date` field wants.
+fn today_plus_days(days: i64) -> aspen_crm::types::Date {
     Timestamp::now()
         .in_tz("UTC")
         .map(|z| z.date().saturating_add(Span::new().days(days)))
         .unwrap_or_else(|_| jiff::civil::Date::new(2000, 1, 1).unwrap())
+        .into()
 }
 
-/// An id-shaped batch field (`record.get(..)?`, before-* or after-*). Match all the
-/// id-shaped variants together; which one comes back follows the field's metadata.
+/// An id-shaped batch field, whichever id variant its metadata gives it.
 fn id_of(state: FieldState) -> Option<Uuid> {
     match state {
         FieldState::Value(
@@ -106,8 +92,7 @@ fn currency_of(state: FieldState) -> Option<Decimal> {
     }
 }
 
-/// An id-shaped cell out of a query row. Query cells are `Option<ValidFieldValue>`, a
-/// different shape from batch fields; a polyid read back is `PolyidParent`/`PolyidLookup`.
+/// An id-shaped cell out of a query row, whichever id variant its metadata gives it.
 fn cell_id(row: &SelectQueryRow, index: usize) -> Option<Uuid> {
     match row.get(index) {
         Some(Some(ValidFieldValue::RecordFieldValue(
@@ -158,9 +143,7 @@ fn id_list(ids: &[Uuid]) -> String {
     ids.iter().map(|id| format!("'{id}'")).collect::<Vec<_>>().join(",")
 }
 
-/// Turn row-level rejections into a hard error. `execute_insert`/`execute_update` return
-/// `Ok` even when every row failed validation; the failures are inside. A bare `?` hides
-/// exactly the error you are looking for (wrong variant, missing discriminator).
+/// Turn the row failures inside an `Ok` write result into a hard error.
 fn check_failures(result: &BatchProcessed, ctx: &str) -> error::Result<()> {
     if !result.failures().is_empty() {
         let msgs: Vec<String> = result
@@ -178,9 +161,7 @@ fn check_failures(result: &BatchProcessed, ctx: &str) -> error::Result<()> {
     Ok(())
 }
 
-/// A task record pointed at `what`. `task_p.owner_p` and `what_p` are polyid/parent
-/// fields, so each takes its `*on_p` discriminator too -- always, even when the polyid
-/// only ever points at one object.
+/// A task record pointed at `what`, with each polyid's discriminator set.
 fn task(
     subject: String,
     owner: Option<Uuid>,
@@ -196,7 +177,7 @@ fn task(
         .field("what_p", RecordFieldValue::PolyidParent(what))
         .field("whaton_p", RecordFieldValue::PicklistObjectRef(what_on.into()))
         .field("due_date_p", RecordFieldValue::Date(today_plus_days(due_in_days)))
-        .field("when_p", RecordFieldValue::Datetime(Timestamp::now()))
+        .field("when_p", RecordFieldValue::Datetime(Timestamp::now().into()))
         .field("description_p", RecordFieldValue::TextLong(description));
     if let Some(oid) = owner {
         b = b
@@ -207,16 +188,8 @@ fn task(
 }
 
 // ── 1. before_insert: set a field on the record itself ───────────────────────
-// The value lands in the same write, so there is no second update and nothing that can
-// re-fire a trigger. Here: default the owner to the acting user when the caller left it
-// blank.
-//
-// Owner fields come in three shapes and the variant must match the field's OWN metadata:
-//   account_p, contact_p                     owner_p is id/lookup to team_p -> IdLookup of a TEAM id
-//   case_p, lead_p, opportunity_p            owner_p is polyid/lookup       -> PolyidLookup + owneron_p
-//   task_p, email_p, meeting_p, activity_p   owner_p is polyid/parent       -> PolyidParent + owneron_p
-// Check `type`/`subtype` (and the lookup's target) in the object's compiled JSON; the wrong
-// shape is rejected at insert, not at compile.
+// Default the owner to the acting user when the caller left it blank. Owner shapes differ by
+// object: rust-trigger-notes.md has the table.
 
 impl case_owner_default_c for Entrypoints {
     fn before_insert(context: &BeforeInsertContext) -> error::Result<()> {
@@ -237,8 +210,7 @@ impl case_owner_default_c for Entrypoints {
 }
 
 // ── 2. before_insert: set a field from a batched lookup ──────────────────────
-// Default a child's team to its parent account's owning team (account_p.owner_p is an
-// id/lookup to team_p, not a user). One query per chunk of parents, not one per row.
+// Default a child's team to its parent account's owning team. One query per chunk of parents.
 
 impl target_team_default_c for Entrypoints {
     fn before_insert(context: &BeforeInsertContext) -> error::Result<()> {
@@ -278,7 +250,6 @@ impl target_team_default_c for Entrypoints {
             }
             let Some(account) = id_of(record.get("account_c")?) else { continue };
             if let Some(team) = teams.get(&account) {
-                // team_c on this object is id/lookup to team_p, hence IdLookup and no *on field.
                 record.set("team_c", FieldState::Value(RecordFieldValue::IdLookup(*team)));
             }
         }
@@ -287,13 +258,9 @@ impl target_team_default_c for Entrypoints {
 }
 
 // ── 3. before_update + after_update: a transition stamps the record, then creates a task ──
-// When status_p becomes closed_won_p and no brief exists yet: stamp brief_status_c and
-// create a task. brief_status_c is on the triggering record, so before_update sets it with
-// record.set; after_update only writes OTHER records (the task). The batch holds the fields
-// the caller sent, possibly unchanged, so the before half reads the stored row to see whether
-// this save is the transition, and the after half skips opportunities that already have the
-// task (the write-only-on-change guard for a write to other records). Pattern 8 is the general
-// shape of this split: insert too, and a stamp the after half reads back from its own batch.
+// When status_p becomes closed_won_p and no brief exists yet: before_update reads the stored
+// row to see the transition and stamps brief_status_c; after_update creates the task, skipping
+// opportunities that already have one. Pattern 8 is the general shape.
 
 impl opp_won_brief_c for Entrypoints {
     fn before_update(context: &BeforeUpdateContext) -> error::Result<()> {
@@ -302,7 +269,6 @@ impl opp_won_brief_c for Entrypoints {
             if picklist_of(record.get("status_p")?).as_deref() != Some("closed_won_p") {
                 continue;
             }
-            // id_p is always in an update batch.
             if let Some(id) = id_of(record.get("id_p")?) {
                 won.push(id);
             }
@@ -384,7 +350,7 @@ impl opp_won_brief_c for Entrypoints {
                     continue;
                 }
                 tasks.push(task(
-                    format!("Complete deal brief — {opp_name}"),
+                    format!("Complete deal brief for {opp_name}"),
                     owner,
                     opp_id,
                     "opportunity_p",
@@ -404,11 +370,8 @@ impl opp_won_brief_c for Entrypoints {
 }
 
 // ── 4. after_insert + after_update sharing one body, with a query fallback ───
-// When an opportunity names an org and is not closed-lost, flip that org's motion_c.
-// Two things worth copying: one function serves both events, and a field the caller did
-// not send is absent from the batch, so the handler queries for what it needs instead of
-// assuming. Deduped with a set so each org is updated once per batch. org_c is another
-// object, so this write is allowed from here.
+// When an opportunity names an org and is not closed-lost, flip that org's motion_c. A field
+// the caller did not send is absent from the batch, so the handler queries for it.
 
 impl opp_motion_sync_c for Entrypoints {
     fn after_insert(context: &AfterInsertContext) -> error::Result<()> {
@@ -468,11 +431,8 @@ fn motion_sync(
 }
 
 // ── 5. before_insert + before_update: derive a value on the record itself ────
-// Recompute health_c from the org's own numbers. The value is on the triggering record, so
-// it is set with record.set in the before-trigger and lands in the same write: no second
-// update, nothing to re-fire. On update, an input the caller did not send is read from the
-// stored row; a save that sends none of the inputs (e.g. pattern 4's motion_c, pattern 6's
-// health_c) is left alone. Also shows Decimal comparisons: `Decimal::new(35, 2)` is 0.35.
+// Recompute health_c from the org's own numbers. On update, an input the caller did not send is
+// read from the stored row; a save that sends none of the inputs is left alone.
 
 /// seats_licensed_c, seats_active_30d_c, token_commit_annual_c, token_consumed_ttm_c
 const HEALTH_INPUTS: [&str; 4] = [
@@ -482,15 +442,15 @@ const HEALTH_INPUTS: [&str; 4] = [
     "token_consumed_ttm_c",
 ];
 
-fn compute_health(adoption: Option<Decimal>, burn: Option<Decimal>) -> (&'static str, String) {
-    let pct = |d: Decimal| (d * Decimal::new(100, 0)).round();
-    if let Some(a) = adoption && a < Decimal::new(35, 2) {
+fn compute_health(adoption: Option<Dec>, burn: Option<Dec>) -> (&'static str, String) {
+    let pct = |d: Dec| (d * Dec::ONE_HUNDRED).round();
+    if let Some(a) = adoption && a < Dec::new(35, 2) {
         return ("red_c", format!("Adoption {}% of licensed seats", pct(a)));
     }
-    if let Some(b) = burn && b < Decimal::new(25, 2) {
+    if let Some(b) = burn && b < Dec::new(25, 2) {
         return ("red_c", format!("Token burn {}% of commitment", pct(b)));
     }
-    if let Some(a) = adoption && a < Decimal::new(60, 2) {
+    if let Some(a) = adoption && a < Dec::new(60, 2) {
         return ("yellow_c", format!("Adoption {}% of licensed seats", pct(a)));
     }
     ("green_c", "Healthy adoption and consumption".to_string())
@@ -515,9 +475,8 @@ fn apply_health(record: &MutableObjectRecord, stored: [Option<Decimal>; 4]) -> e
             sent => v[i] = decimal_of(sent),
         }
     }
-    let zero = Decimal::new(0, 0);
-    let ratio = |part: Option<Decimal>, whole: Option<Decimal>| match (part, whole) {
-        (Some(p), Some(w)) if w > zero => Some(p / w),
+    let ratio = |part: Option<Decimal>, whole: Option<Decimal>| match (part.map(Dec::from), whole.map(Dec::from)) {
+        (Some(p), Some(w)) if w > Dec::ZERO => Some(p / w),
         _ => None,
     };
     let adoption = ratio(v[1], v[0]);
@@ -581,73 +540,43 @@ impl org_health_c for Entrypoints {
 }
 
 // ── 6. before_delete: the row still exists to query ──────────────────────────
-// Before a contact-role row is deleted, if it was a champion on an account, flag every
-// org on that account. before_delete because the row and its fields are still there to
-// query; after_delete yields only `id()` and nothing else about the record. Note the
-// delete-side record type has `id()` and no `get()`. org_c is another object, so writing
-// it from here is allowed.
+// Refuse to delete an account's champion role.
 
-impl champion_exit_c for Entrypoints {
+impl champion_guard_c for Entrypoints {
     fn before_delete(context: &BeforeDeleteContext) -> error::Result<()> {
-        let mut account_ids: HashSet<Uuid> = HashSet::new();
-
+        let ids: Vec<Uuid> = context.batch().iter().map(|record| record.id()).collect();
+        let mut champions: HashSet<Uuid> = HashSet::new();
+        for chunk in ids.chunks(100) {
+            let q = context.services().query()
+                .query(format!(
+                    "SELECT id_p, role_p, whaton_p FROM contact_role_p WHERE id_p IN ({}) LIMIT 100",
+                    id_list(chunk)
+                ))
+                .build()?;
+            for row in context.services().query().execute(q)?.iter_rows() {
+                if cell_picklist(row, 1).as_deref() == Some("champion_p")
+                    && cell_picklist(row, 2).as_deref() == Some("account_p")
+                    && let Some(id) = cell_id(row, 0)
+                {
+                    champions.insert(id);
+                }
+            }
+        }
         for record in context.batch().iter() {
-            let role_id = record.id();
-            let q = context.services().query()
-                .query(format!("SELECT role_p, whaton_p, what_p FROM contact_role_p WHERE id_p = '{role_id}' LIMIT 1"))
-                .build()?;
-            let rows = context.services().query().execute(q)?;
-            let Some(row) = rows.iter_rows().next() else { continue };
-            if cell_picklist(row, 0).as_deref() != Some("champion_p") {
-                continue;
-            }
-            if cell_picklist(row, 1).as_deref() != Some("account_p") {
-                continue;
-            }
-            if let Some(account_id) = cell_id(row, 2) {
-                account_ids.insert(account_id);
-            }
-        }
-        if account_ids.is_empty() {
-            return Ok(());
-        }
-
-        let mut org_updates: Vec<(Uuid, RecordInput)> = Vec::new();
-        for account_id in account_ids {
-            let q = context.services().query()
-                .query(format!("SELECT id_p FROM org_c WHERE account_c = '{account_id}' LIMIT 1000"))
-                .build()?;
-            let rows = context.services().query().execute(q)?;
-            for row in rows.iter_rows() {
-                let Some(org_id) = cell_id(row, 0) else { continue };
-                org_updates.push((
-                    org_id,
-                    RecordInput::builder()
-                        .field("health_c", RecordFieldValue::Picklist("red_c".into()))
-                        .field("health_reason_c", RecordFieldValue::Text("Champion left".into()))
-                        .build()?,
+            if champions.contains(&record.id()) {
+                record.add_record_error(RecordError::new(
+                    "champion_role_kept",
+                    "Name another champion on the account before removing this one.",
                 ));
             }
-        }
-        if !org_updates.is_empty() {
-            let req = UpdateRequest::builder("org_c").records(org_updates).build()?;
-            let result = context.services().record().execute_update(req)?;
-            check_failures(&result, "champion_exit_c")?;
         }
         Ok(())
     }
 }
 
 // ── 7. before_insert + before_update: reject the bad rows, commit the rest ────
-// Two rules on closing an opportunity. One rejects with a field error, the other with a record
-// error, and each rejects only its own row: returning Ok commits every row with no error, where
-// an Err would roll back the whole batch, good rows included. error-handling.md has what each
-// produces in the form and in the API response; the developer picks (SKILL.md step 1).
-//
-// before_insert and before_update both hand over a `&MutableBatch`, so one function serves both.
-// The batch and record types (`MutableBatch`, `MutableObjectRecord`, `ImmutableBatch`,
-// `ImmutableObjectRecord`) are structs, not traits: take them by reference, never as `R: …`.
-// An update that sends only status_p or only amount_p is judged against the stored row.
+// Two rules on closing an opportunity, one with a field error and one with a record error. An
+// update that sends only status_p or only amount_p is judged against the stored row.
 
 /// The stored status and amount of an opportunity being updated.
 #[derive(Default)]
@@ -738,20 +667,9 @@ fn check_close_rules(
 
 // ── 8. All four events: validate and stamp before the write, act after it ────
 // When a save makes a case critical: reject it if the case has no account; otherwise stamp
-// escalated_at_c (a custom datetime on case_p) and, once the save commits, give the case owner
-// a task. The shape fits any "validate, then create something" rule.
-//
-// Why both halves. Only a before-trigger can reject a row or set a field on it. The task waits
-// for the after-trigger: its batch holds only the rows that passed every check before the write
-// (yours and the platform's), and on insert it is the first place the case has an id_p for the
-// task to point at.
-//
-// The stamp is the handshake. The after batch is the batch as the before-trigger left it, so a
-// field set there with record.set reads back with record.get. A stamp in the after batch means
-// "this save escalated the case" because the before half drops one the caller sent
-// (`FieldState::Absent` takes the field out of the batch; an update then leaves the stored value
-// alone) and stamps only a case whose stored stamp is empty, which also makes it one task per
-// case.
+// escalated_at_c and, once the save commits, give the case owner a task. The before half drops a
+// stamp the caller sent and stamps only a case not yet escalated, so a stamp in the after batch
+// means this save escalated it: one task per case.
 
 const ESCALATED_AT: &str = "escalated_at_c";
 
@@ -833,7 +751,7 @@ fn escalate_before(
             ));
             continue;
         }
-        record.set(ESCALATED_AT, FieldState::Value(RecordFieldValue::Datetime(Timestamp::now())));
+        record.set(ESCALATED_AT, FieldState::Value(RecordFieldValue::Datetime(Timestamp::now().into())));
     }
     Ok(())
 }

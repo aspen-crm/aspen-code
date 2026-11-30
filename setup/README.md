@@ -1,7 +1,7 @@
 # Set up Aspen Code
 
 This page is written for **Claude Code or Codex** to follow. It installs the `aspen-code` plugin
-and the Aspen CLI, and gets the user signed in. A person can follow it too.
+and the Aspen CLI, and gets the user logged in. A person can follow it too.
 
 **Give your agent this prompt** (start `claude` or `codex` in the folder where your Aspen project
 should live, e.g. `~/Aspen`):
@@ -22,10 +22,13 @@ First work out two things:
 - **The host:** Claude Code (`CLAUDECODE` is set) or Codex (`CODEX_THREAD_ID` or `CODEX_SANDBOX`
   is set). If unsure, ask.
 - **The OS:** macOS/Linux, or Windows (PowerShell).
+- **Node.js:** the plugin's hooks and scripts need Node.js `^24.11.1` on PATH, the version the UI
+  tooling needs. If `node --version` fails or misses it, have the user install it first (with nvm,
+  fnm, Homebrew or the installer from https://nodejs.org) and start a new session.
 
 **Ask for the instance URL** unless the user already gave it: `https://<host>/<domain>/<instance>`,
-the instance's address in the browser up to the instance name. Ask once, early — the CLI download
-(step 2) and sign-in both need it.
+the instance's address in the browser up to the instance name. Ask once, early; the CLI download
+(step 2) and the login both need it.
 
 ### 1. Install the plugin
 
@@ -33,13 +36,6 @@ the instance's address in the browser up to the instance name. Ask once, early �
 |---|---|
 | Claude Code | `claude plugin marketplace add https://raw.githubusercontent.com/aspen-crm/aspen-code/main/setup/marketplace.json` then `claude plugin install aspen-code@aspen-code` |
 | Codex | `codex plugin marketplace add aspen-crm/aspen-code` then `codex plugin add aspen-code@aspen-code` |
-
-Moving records in from another Aspen instance or from Salesforce? Install
-`aspen-instance-migration@aspen-code` or `aspen-salesforce-migration@aspen-code` the same way.
-
-On an instance whose x-platform release is older than the plugin's (the session-start note says
-so once the CLI is in), use `release/<x.y.z>` in place of `main` in the Claude Code URL, and
-`aspen-crm/aspen-code@release/<x.y.z>` for Codex.
 
 **Codex, if `marketplace add` fails because git is missing:** download the plugin (it fetches
 only from `github.com`), then run the Codex commands with `~/.aspen-code` in place of
@@ -59,8 +55,8 @@ Remove-Item -Recurse -Force "$HOME\.aspen-code" -ErrorAction SilentlyContinue; N
 
 If the download fails, it's network or proxy trouble. Say so and stop.
 
-**Check:** `claude plugin list` (or `codex plugin list`) shows `aspen-code@aspen-code` at 0.0.15 or
-later, enabled. If the list also shows `aspen-code@aspen`, an older copy with the same skill names,
+**Check:** `claude plugin list` (or `codex plugin list`) shows `aspen-code@aspen-code`, enabled.
+If the list also shows `aspen-code@aspen`, an older copy with the same skill names,
 ask to remove it: `claude plugin uninstall aspen-code@aspen` (Codex: `codex plugin remove
 aspen-code@aspen`). Remove only that plugin; removing the `aspen` marketplace uninstalls everything
 from it.
@@ -88,7 +84,6 @@ instance URL's host:
 
 | Instance URL | `<cdn>` |
 |---|---|
-| `https://0000-01-0101-ip.veevaxdev.com/acme.com/dev` | `https://static-assets.veevaxdev.com` |
 | `https://acme.aspen-crm2.com/acme.com/prod` | `https://static-assets.aspen-crm2.com` |
 
 The CLI only fetches toolchains from the host it was installed from, so a copy installed from
@@ -107,10 +102,9 @@ Is it installed? Check with `aspen --version`, or by its full path `~/.aspen/bin
 - It names another host: it was installed from a different environment. Tell the user, and with
   their go-ahead re-run the installer below from `<cdn>`, which re-points it.
 
-**Not installed:** tell the user it downloads from `<cdn>` (filled in) and installs to `~/.aspen`.
-On macOS/Linux it leaves their shell profile alone; on Windows it asks "Proceed?" and adds
-`~\.aspen\bin` to their PATH for new terminals. Then, with their go-ahead, run it with `<cdn>`
-filled in:
+**Not installed:** tell the user it downloads from `<cdn>` (filled in) and installs to `~/.aspen`,
+leaving their shell profile and PATH alone. Then, with their go-ahead, run it with `<cdn>` filled
+in:
 
 macOS / Linux:
 
@@ -121,22 +115,21 @@ curl --proto '=https' --tlsv1.2 -LsSf <cdn>/tooling/latest/cli/installer.sh | sh
 Windows (PowerShell):
 
 ```powershell
-irm <cdn>/tooling/latest/cli/installer.ps1 | iex
+& ([scriptblock]::Create((irm <cdn>/tooling/latest/cli/installer.ps1))) -Yes -NoModifyPath
 ```
 
-If the host refuses to run the installer, or on Windows it says "'Proceed?' has no terminal to
-ask on", hand the user the command for their OS and ask them to run it in their own terminal. Then
-wait.
+If the host refuses to run the installer, hand the user the command for their OS and ask them to
+run it in their own terminal. Then wait.
 
 **Check:** `~/.aspen/bin/aspen --version` prints a version. This session's PATH predates the
 install, so use the full path for the rest of this session. Don't suggest a PATH or shell-profile
 change, even when the installer prints one.
 
-### 3. Sign in — you run it, the user approves
+### 3. Run the login for the user to approve
 
 `aspen login` signs in with OAuth in a browser. Under an agent the CLI refuses it unless told the
 user is there to approve: `--agent no` and `ASPEN_INTERACTIVE=1` say so, for this one command.
-**Never use an API key.** Tell the user a browser will open for them to sign in and approve, then
+**Never use an API key.** Tell the user a browser will open for them to log in and approve, then
 run this, filled in, with a timeout of at least 6 minutes (the CLI waits up to 5):
 
 macOS / Linux:
@@ -164,7 +157,7 @@ the OS keychain, or in this file only if the user chose file storage.
 
 No restart is needed. Tell the user:
 
-1. **Load the plugin** — type `/reload-plugins`.
+1. **Load the plugin** with `/reload-plugins`.
    - **Codex:** type `/new` instead, to start a new thread, which picks up the plugin. When asked,
      review and **trust** the Aspen Code hooks. They run the setup checks and make sure every
      `aspen` command uses the right CLI, folder and instance.
@@ -195,8 +188,7 @@ a renewal date and an auto-renew flag to accounts, and show them on the account 
 | Symptom | Fix |
 |---|---|
 | `marketplace add` fails | Codex without git: use the download in step 1. Otherwise GitHub is unreachable from this network |
-| Two copies of each Aspen skill | The production `aspen-code@aspen` is still installed: remove it (step 1's check) |
+| Two copies of each Aspen skill | The older `aspen-code@aspen` is still installed: remove it (step 1's check) |
 | `aspen: command not found` right after installing | Use the full path, `~/.aspen/bin/aspen` |
 | `aspen login` says "Interactive login is not supported" | It ran under an agent without `--agent no` and `ASPEN_INTERACTIVE=1`: use the step 3 command |
 | npm fails with `E401` / "Unable to authenticate" | `typescript/package-lock.json` was resolved through a private mirror. When the plugin asks, let it delete the lockfile and `node_modules` and re-install from public npm |
-| Go back to production | `claude plugin uninstall aspen-code@aspen-code`, then `claude plugin install aspen-code@aspen`. Codex: `codex plugin remove aspen-code@aspen-code`, then `codex plugin add aspen-code@aspen` |

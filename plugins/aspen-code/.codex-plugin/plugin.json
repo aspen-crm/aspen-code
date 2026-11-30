@@ -1,6 +1,6 @@
 {
   "name": "aspen-code",
-  "version": "0.0.30",
+  "version": "26.4.2-build.1",
   "author": {
     "name": "Aspen CRM"
   },
@@ -11,14 +11,15 @@
     "veeva",
     "crm",
     "metadata",
-    "rust"
+    "rust",
+    "typescript"
   ],
-  "description": "Build on an Aspen instance with the aspen CLI: install it, sign in with OAuth, author metadata and Rust triggers, validate offline, deploy through the check-in chain, and verify.",
+  "description": "Build on an Aspen instance with the aspen CLI: install it, log in with OAuth, author metadata, Rust triggers and web APIs, and TypeScript pages, validate offline, deploy through the check-in chain, and verify.",
   "skills": "./skills/",
   "interface": {
     "displayName": "Aspen Code",
-    "shortDescription": "Install the aspen CLI, sign in, and build on an Aspen instance.",
-    "longDescription": "Build on an Aspen instance with the aspen CLI: install it, sign in with OAuth, author metadata and Rust triggers, validate offline, deploy through the check-in chain, and verify.",
+    "shortDescription": "Install the aspen CLI, log in, and build on an Aspen instance.",
+    "longDescription": "Build on an Aspen instance with the aspen CLI: install it, log in with OAuth, author metadata, Rust triggers and web APIs, and TypeScript pages, validate offline, deploy through the check-in chain, and verify.",
     "developerName": "Aspen CRM",
     "category": "Productivity",
     "capabilities": [
@@ -31,7 +32,7 @@
   },
   "mcpServers": {
     "aspen-docs": {
-      "url": "https://aspencrm.gitbook.io/docs/~gitbook/mcp"
+      "url": "https://docs.aspencrm.ai/~gitbook/mcp"
     }
   }
 }

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // The same checks the plugin's guard-ui-tokens.mjs hook runs on a write, over a whole tree.
 //
 // The hook only binds a Claude Code session with this plugin loaded. Custom UI also gets
@@ -28,8 +27,9 @@ import {
 
 const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.css', '.scss'])
 const SKIP = new Set(['node_modules', 'dist', 'build', '.git', 'generated'])
+const plural = (count        , noun        ) => count === 1 ? noun : `${noun}s`
 
-function * walk (dir) {
+function * walk (dir        )                    {
   let entries
   try { entries = readdirSync(dir) } catch { return }
   for (const entry of entries) {
@@ -68,7 +68,8 @@ if (asJson) {
   console.log(JSON.stringify({ filesWithoutSdkSnapshot: unchecked, results }, null, 2))
 } else if (!results.length) {
   console.log(unchecked
-    ? `ui-tokens: no findings, but token names were not checked in ${unchecked} of ${files} file(s) — ` +
+    ? 'ui-tokens: no findings, but token names were not checked in ' +
+      `${unchecked} of ${files} ${plural(files, 'file')}; ` +
       'no installed @aspen-crm/sdk with a token snapshot, so an `--ap-*` name ' +
       'that does not exist passes.'
     : 'ui-tokens: clean.')
@@ -79,7 +80,7 @@ if (asJson) {
       console.log(reserved
         ? `  ${line}: \`${name}\` uses the \`--ap-\` prefix reserved for Aspen`
         : `  ${line}: \`${name}\` is not a Public token in the installed SDK` +
-          (nearest ? ` — did you mean \`${nearest}\`?` : ''))
+          (nearest ? `. Did you mean \`${nearest}\`?` : ''))
     }
     for (const { line, property, value, family } of hardcoded) {
       console.log(`  ${line}: \`${property}: ${value}\` → use \`${family}\``)
@@ -91,16 +92,18 @@ if (asJson) {
       )
     }
     for (const { line, control, instead } of native) {
-      console.log(`  ${line}: ${control} — the browser draws its menu or calendar; build ${instead}`)
+      console.log(`  ${line}: ${control}: the browser draws its menu or calendar; build ${instead}`)
     }
     for (const { line, glyph } of glyphs) {
-      console.log(`  ${line}: \`${glyph}\` stands in for an icon — use the glyph from \`aspen-icons.ts\``)
+      console.log(
+        `  ${line}: \`${glyph}\` stands in for an icon; use the glyph from \`aspen-icons.ts\``
+      )
     }
   }
   const counted = results.reduce(
     (sum, r) => sum + r.unknown.length + r.hardcoded.length + r.mismatched.length + r.native.length + r.glyphs.length, 0)
   console.log(
-    `\n${counted} finding(s) in ${results.length} file(s). ` +
+    `\n${counted} ${plural(counted, 'finding')} in ${results.length} ${plural(results.length, 'file')}. ` +
     (unchecked < files
       ? 'Token names come from the installed SDK (`typescript/node_modules/@aspen-crm/sdk/dist/tokens/`). '
       : 'No installed SDK ships a token snapshot: run `npm install` in `typescript/`, or read names ' +
@@ -112,7 +115,7 @@ if (asJson) {
 }
 
 if (unchecked && results.length && !asJson) {
-  console.log(`\nui-tokens: ${unchecked} file(s) had no installed @aspen-crm/sdk with a token ` +
+  console.log(`\nui-tokens: ${unchecked} ${plural(unchecked, 'file')} had no installed @aspen-crm/sdk with a token ` +
     'snapshot; token names were not checked in them.')
 }
 

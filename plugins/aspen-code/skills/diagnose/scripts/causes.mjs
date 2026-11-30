@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Prints the causes in a captured `aspen` failure, without the cascade.
 //
 //   aspen compile --metadata > /tmp/aspen.out 2>&1; node causes.mjs /tmp/aspen.out
@@ -13,16 +12,33 @@ import { pathToFileURL } from 'node:url'
 
 const CASCADE = /skipped due to other errors|another component failed validation/
 
-// The JSON object that starts on a line of its own, or null.
-function report (text) {
+                                                             
+
+// Where the brace at `at` closes, skipping braces inside JSON strings, or -1.
+function closing (text        , at        ) {
+  let depth = 0; let inString = false
+  for (let i = at; i < text.length; i++) {
+    const c = text[i]
+    if (inString) { if (c === '\\') i++; else if (c === '"') inString = false; continue }
+    if (c === '"') inString = true
+    else if (c === '{') depth++
+    else if (c === '}' && --depth === 0) return i
+  }
+  return -1
+}
+
+// The JSON object that starts on a line of its own, or null. Text after it is ignored.
+function report (text        )                       {
   for (let at = text.indexOf('{'); at !== -1; at = text.indexOf('{', at + 1)) {
     if (at > 0 && text[at - 1] !== '\n') continue
-    try { return JSON.parse(text.slice(at)) } catch {}
+    const end = closing(text, at)
+    if (end === -1) continue
+    try { return JSON.parse(text.slice(at, end + 1))                  } catch {}
   }
   return null
 }
 
-export function causes (text) {
+export function causes (text        ) {
   const json = report(text)
   const lines = json?.failures?.length
     ? json.failures.flatMap((f) => String(f.detail ?? '').split('\n'))

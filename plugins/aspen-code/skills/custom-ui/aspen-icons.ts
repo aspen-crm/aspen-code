@@ -1,13 +1,5 @@
-/**
- * The icons Aspen's select, lookup and date controls draw, for custom UI to copy into
- * `typescript/src/`. The SDK ships no icon module, and a text glyph or emoji (`▾ ‹ › × 📅`)
- * is a different drawing in whatever font the browser picks — so the platform's own glyphs are
- * here, from its `@core/icons`. See `controls.md` for which part uses which.
- *
- * These paths are Google's Material Symbols (Outlined, weight 300, grade 0, optical size 24),
- * the set the platform renders, used under the Apache License 2.0:
- * https://www.apache.org/licenses/LICENSE-2.0
- */
+// Aspen control glyphs from Google Material Symbols (Outlined, weight 300, grade 0, size 24).
+// Licensed under Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
 export interface IconToken {
     readonly path: string;
@@ -56,16 +48,7 @@ export const Spinner: IconToken = {
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/**
- * An inline SVG painted in `currentColor`, sized by a token: the part's own icon-size token
- * (`--ap-comp-select-chevron-icon-size`, `--ap-comp-datepicker-calicon-size`, …) or
- * `--ap-sem-icon-size-sm | -md | -lg`. Built through the document of the element it will join
- * — the global `document` is the guest iframe's, not the page's.
- *
- *   trigger.append(icon(trigger.ownerDocument, ChevronDown, 'var(--ap-comp-select-chevron-icon-size)'))
- *
- * In React: <svg aria-hidden fill="currentColor" viewBox={t.viewBox} style={{ width: s, height: s }}><path d={t.path} /></svg>
- */
+/** Render a token-sized SVG in currentColor using the destination element's ownerDocument. */
 export function icon(doc: Document, token: IconToken, size = 'var(--ap-sem-icon-size-md)', label?: string): SVGSVGElement {
     const svg = doc.createElementNS(SVG, 'svg');
     svg.setAttribute('viewBox', token.viewBox);

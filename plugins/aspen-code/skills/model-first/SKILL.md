@@ -11,7 +11,7 @@ authoring the skipped model *and* rewriting whatever read the old shape.
 
 ```
 1  metadata   objects, fields, picklists, lifecycles, layouts, list views, tabs
-2  trigger    Rust in rust/ — derivation, validation, cascade
+2  trigger    Rust in rust/ for derivation, validation, cascade
 3  UI         TypeScript page or layout section
 ```
 
@@ -36,7 +36,7 @@ The first yes decides. People name the screen they imagine ("dashboard", "page")
 | 1 | A **noun** the business talks about? | An object, or a field on one that exists (`lean-data-model`) |
 | 2 | A **derived number** (total, rollup, score, health, remaining, %)? | A stored field, maintained by a trigger on its inputs |
 | 3 | A **set of states** a record moves through (draft, review, approved, active, expired, closed)? | A `lifecycle_p` |
-| 4 | A **rule** about what may be saved? | A before-trigger that rejects the save (`server-code` asks how) |
+| 4 | A **rule** about what may be saved? | A before-trigger that rejects the failing row (`server-code`) |
 | 5 | A **list of records, or one record's fields**? | `list_view_p` + `layout_p` + `tab_p` in a `tab_collection_p` |
 | 6 | None of these | Tier 3, with the reason in the table |
 
@@ -59,9 +59,10 @@ Write it before authoring and show the human, one row per thing the request asks
 | Thing | Source | Tier | Component | Why not the tier above |
 |---|---|---|---|---|
 
-**Required:** when the table adds the first new object or the first custom page (tier 3), show it
-and wait for the user's yes before authoring. Metadata can't be deleted yet, and these two cost the
-most when the guess is wrong. Any other table: show it and carry on.
+**Required:** when the table adds this request's first new object or first page or layout section
+(tier 3), show it and wait for the user's yes before authoring. These cost the most when the guess
+is wrong. Any other table: show it and carry on. In Claude Code a hook also prompts when a write
+first declares a page or section; with its row approved, don't ask about it again in chat.
 
 - **Source** is where the row comes from: `source rule` (the request, or a document the user gave),
   `integrity` (keeps records consistent), `proposed` (a rule you are adding) or `fixture` (sample
@@ -75,8 +76,8 @@ most when the guess is wrong. Any other table: show it and carry on.
 
 ## When tier 3 is right
 
-When it renders what no `layout_p` can — an editable grid, a chart, a timeline, a multi-object
-workspace, a side-by-side comparison, a bulk editor — built over stored fields with `custom-ui`.
+When it renders what no `layout_p` can (an editable grid, a chart, a timeline, a multi-object
+workspace, a side-by-side comparison, a bulk editor) built over stored fields with `custom-ui`.
 
 A value that must be computed on read (it depends on the viewer, on today's date, or on a
 combination too wide to store) stays in the page. Name it in the table and give the reason in the
@@ -89,5 +90,5 @@ module header:
 
 ## Then
 
-Work the rows top tier first — `metadata`, then `server-code`, then `build-and-deploy` — and build
+Work the rows top tier first (`metadata`, then `server-code`, then `build-and-deploy`) and build
 the page over the deployed model.

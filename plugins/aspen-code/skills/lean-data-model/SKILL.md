@@ -1,6 +1,6 @@
 ---
 name: lean-data-model
-description: Use before creating an object, field, picklist, record type, tab or tab collection on an Aspen instance — especially when the request names a business noun (deal, company, ticket, project, task, contract). Checks whether the platform or this instance already holds the concept, and whether it earns a component.
+description: Use before creating an object, field, picklist, record type, tab or tab collection on an Aspen instance, especially when the request names a business noun (deal, company, ticket, project, task, contract). Checks whether the platform or this instance already holds the concept, and whether it earns a component.
 ---
 
 # Earn the component
@@ -16,12 +16,14 @@ Answer them before authoring.
 
 1. **Which platform object already holds this?** Look, don't recall:
    `ls metadata/platform/object_p/ metadata/active/object_p/` (the second is what this instance
-   has added). The business word and the platform word rarely match —
+   has added). The business word and the platform word rarely match;
    [platform-objects.md](platform-objects.md) maps the ones that catch people out: deal is
    `opportunity_p`, company is `account_p`, ticket is `case_p`.
 2. **Is it a field on an existing object?** No lifecycle of its own, no list anyone opens, no
    records that outlive the parent: a field. "Like X but for Y" is usually X plus a field, or an
-   `object_type_p` of X with its own layout.
+   `object_type_p` of X with its own layout. A `locked` platform object takes neither, a
+   `limited` one no custom object type ([platform-objects.md](platform-objects.md) lists each
+   object's Extensibility).
 3. **A picklist, or a checkbox?** Two values is a `checkbox`: no items to sync, no parent-scoping,
    reads as yes/no in every list. A picklist earns its place when the set can grow.
 4. **Who opens it weekly, in what role?** "Sales ops, at month end" is an answer; "users" is not.
@@ -38,7 +40,7 @@ State the decision in a line or two, for example:
 > next step, and `opportunity_line_c` hangs off it. Adding `source_c` and `campaign_c` to
 > `opportunity_p` covers what was asked for.
 
-"Yes, build it" is often right — a distinct concept, lifecycle or audience, or records that
+"Yes, build it" is often right for a distinct concept, lifecycle or audience, or records that
 outlive the parent. Say which and carry on.
 
 The sample instances ([samples.md](../using-aspen/samples.md)) make the call both ways: each adds
@@ -47,14 +49,14 @@ platform objects as fields, record types and picklists.
 
 ## Size checks
 
-On an unfamiliar instance, and when a request adds an object, picklist or tab, raise these with
-the human. They are prompts for a conversation, not rules:
+On an unfamiliar instance, and when a request adds an object, picklist or tab, run these and name
+any that apply in the decision line. They are prompts, not rules, and don't stop the work:
 
 | Check | Worth raising at |
 |---|---|
 | A new object whose name, synonym or field names match one that exists | most of its distinctive fields already on another object |
 | An object growing wide | more than 25 fields |
-| A picklist too thin to be one | 2 items or fewer — a checkbox |
+| A picklist too thin to be one | Use a checkbox for 2 items or fewer |
 | A nav collection growing long | more than 15 tabs |
 | A new object while an older one is unusable | any `_c` object with no layout, list view or tab |
 

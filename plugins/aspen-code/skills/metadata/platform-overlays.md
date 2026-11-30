@@ -1,27 +1,44 @@
-# Platform overlays: when one is refused
+# Platform overlays: what a platform component accepts
 
-Read when `aspen compile --metadata` or a check-in refuses an overlay of a platform (`_p`)
-component, and when a record write fails "Field '<x>_p' is not allowed for object type". Plan as
-if an overlay works, new fields included: what is locked differs between instances, and the
-compile and the check-in are the only way to know. Checked against 26.4.1.
+Read before you overlay a platform (`_p`) component, when `aspen compile --metadata` or a check-in
+refuses one, and when a record write fails "Field '<x>_p' is not allowed for object type".
+
+## Read the platform file first
+
+```sh
+jq '{extensibility, locks}' metadata/platform/object_p/<object>.json
+```
+
+- **`extensibility`** (objects only; absent means `full`): `locked` refuses any overlay of the
+  object ("declares extensibility 'locked' and cannot be extended"), so put the field on a custom
+  object (`lean-data-model`). `locked` and `limited` both refuse a custom object type on the
+  object; `limited` still takes an overlay. The catalog in
+  [platform-objects.md](../lean-data-model/platform-objects.md) lists each object's value.
+- **`locks`** (any platform component): `{locator, state}` statements applied in order, a later
+  one overriding an earlier one it overlaps. `*` is the whole component, `fields` the list itself
+  (whether new fields may be added), `fields[*]` each platform field, `fields[*].label` one
+  attribute of each; `items`, `sections` and `tabs` work the same way. `email_p` locks `fields`,
+  so it takes no new field; `contact_role_p` locks `*` and unlocks `fields`, so it takes new
+  fields but no other change.
+- An attribute no statement names keeps its component type's default: `label`, `description`
+  and an object's `fields` list are open, most others locked. For those, the compile is the
+  check.
 
 ## What a refusal means
 
-- "attribute '<x>.fields' is locked and cannot be extended" on a platform object type: it takes
-  no new fields on this instance. List the field on a custom object type on that object instead,
-  and give the records that type. Refused on the platform object itself: put the field on a
-  custom object (`lean-data-model`).
-- Any other "is locked" on a platform entry: that entry can't change. A platform field cannot be
-  retired (its `active`); a platform picklist item takes a new `label`, `description`, usually
-  `active`, and on most object-dependent picklists `parent-objects`: widen those rather than
-  forcing data to fit. Add `_c` entries beside the platform ones.
+- "attribute '<x>.fields' is locked and cannot be extended" on a platform object type: list the
+  field on a custom object type on that object instead, and give the records that type. Refused
+  on the platform object itself: put the field on a custom object (`lean-data-model`).
+- Any other "is locked": that entry can't change. A platform picklist item usually takes a new
+  `label`, `description` and `active`, and on most object-dependent picklists `parent-objects`:
+  widen those rather than forcing data to fit. Add `_c` entries beside the platform ones.
 - "reserved for the platform" on a `_c` layout for a platform object: extend the platform layout
   instead. A layout for your own object type on a platform object is fine.
 
 ## `_p` fields an object type doesn't get
 
-Some attributes add hidden `_p` fields when you compile — a `currency` field adds `ccode_p` and
-`ccdate_p` — and the object's types don't always include them, whatever the Field docs say about
+Some attributes add hidden `_p` fields when you compile (a `currency` field adds `ccode_p` and
+`ccdate_p`), and the object's types don't always include them, whatever the Field docs say about
 system fields. Nothing fails until a record write: "Field '<x>_p' is not allowed for object type
 …". After compiling, list what each object type lacks (the standard columns every object has,
 `id_p` … `otype_p`, are always allowed; ignore them):

@@ -1,58 +1,49 @@
-#!/usr/bin/env node
-// PreToolUse guard for a NEW custom UI surface. Runs through guard-ui.mjs, on Claude Code's
-// Write/Edit/MultiEdit and Codex's apply_patch.
-//
-// The failure: a feature gets built entirely in a TypeScript page over a model that does not
-// hold it. A budget page computed contracted/consumed/remaining/margin in the browser, in 396
-// lines, on an instance whose object model has none of those fields. The screen looked right,
-// so review passed -- and the number could not be listed, filtered, sorted, reported on, read
-// by a trigger, alerted on, or seen by the MCP. A second surface needing the same
-// number reimplements it. And metadata can't be deleted yet, so the wrong tier stays.
-//
-// Unlike the token guard, this cannot be decided from the diff. Whether a page is the right
-// tier depends on what the model already holds, which is a judgement, not a pattern. So this
-// hook ASKS -- it is a backstop under the `model-first` skill, which carries the actual
-// decision in its placement table. Asking at the moment the surface is declared is the last
-// point where moving a tier is still cheap.
-//
-// It fires ONCE per surface, on the write that first declares it: a new route or layout
-// section in `typescript/aspen.client.json`, a `custom_page` tab, a `custom_code` layout section. Every
-// later edit to that surface is silent, because the decision has already been made and a
-// guard that re-asks is a guard people switch off.
+/**
+ * Surface check that guard-ui.mjs runs: asks once when a write first declares a custom UI surface,
+ * so the author confirms a page is the right tier before building on it. A surface is a route or
+ * layout section in `typescript/aspen.client.json`, a `custom_route` tab or a `custom_code` layout
+ * section. Later edits to a surface pass silently; the decision itself is in `model-first`.
+ */
 
-import { readFileSync, realpathSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { readFileSync } from 'node:fs'
+                                                           
+
+                                                                  
+                                                                                                            
+                      
+                                         
+                                            
+                               
+               
+                  
+                     
+                     
+ 
 
 // ---- which files declare a surface --------------------------------------------------
 
-// The instance directory's layout (its AGENTS.md, written by `aspen init`): the UI project is
-// `typescript/`; a `custom_page` tab lives in the top-level `tab_p/`; layouts sit under their
-// object, in `object_p/layout_p/`.
+/** The files that can declare a surface, at their paths in an instance directory. */
 const UI_DESCRIPTOR = /(^|[/\\])typescript[/\\]aspen\.client\.json$/
 const TAB = /(^|[/\\])metadata[/\\]custom[/\\]tab_p[/\\][^/\\]+\.json$/
 const LAYOUT = /(^|[/\\])metadata[/\\]custom[/\\]object_p[/\\]layout_p[/\\][^/\\]+\.json$/
 
-export const watched = (path) =>
+export const watched = (path        ) =>
   UI_DESCRIPTOR.test(path) || TAB.test(path) || LAYOUT.test(path)
 
 // ---- what counts as a surface -------------------------------------------------------
 
-// A retired component is not a surface. `"active": false` is how this platform removes
-// things -- the real instance this was built from carries a `custom_page` tab sitting at
-// active:false, and asking about it would be asking about a decision already reversed.
-const live = (entry) => entry?.active !== false
+/** A retired (`"active": false`) component is not a surface. */
+const live = (entry                      ) => entry?.active !== false
 
-// Returns the surfaces a file declares, as stable one-line descriptors. Comparing two of
-// these sets is the whole detection: what is in `after` and not in `before` is new.
-export function surfacesIn (path, source) {
-  let doc
+/** The surfaces a file declares, as one-line descriptors that compare across versions. */
+export function surfacesIn (path        , source        ) {
+  let doc                   
   try { doc = JSON.parse(source) } catch { return null }
   if (!doc || typeof doc !== 'object') return null
-  const found = new Set()
+  const found = new Set        ()
 
   if (UI_DESCRIPTOR.test(path)) {
-    // A route's `name` is optional (aspen init's own `/` route has none), so an unnamed one is
-    // known by its path.
+    // A route without a `name` is known by its path.
     for (const route of doc.routing?.routes ?? []) {
       if (!route || !live(route)) continue
       if (route.name) found.add(`route \`${route.name}\` (${route.path ?? 'no path'})`)
@@ -66,8 +57,8 @@ export function surfacesIn (path, source) {
     }
   }
 
-  if (TAB.test(path) && doc['tab-type'] === 'custom_page' && live(doc)) {
-    found.add(`custom-page tab \`${doc.name ?? '?'}\` -> \`${doc['page-ui-code'] ?? '?'}\``)
+  if (TAB.test(path) && doc['tab-type'] === 'custom_route' && live(doc)) {
+    found.add(`page tab \`${doc.name ?? '?'}\` -> \`${doc['ui-route'] ?? '?'}\``)
   }
 
   if (LAYOUT.test(path)) {
@@ -83,14 +74,11 @@ export function surfacesIn (path, source) {
 
 // ---- reconstructing what the file will say ------------------------------------------
 
-// A Write hands over the finished file. An Edit hands over a fragment, which is not JSON and
-// cannot be parsed -- so replay the edit against the copy on disk and parse the result. That
-// is exact, where a textual scan of the fragment would both miss surfaces (a route added as
-// part of a larger block) and invent them (the word `custom_page` in a comment).
-//
-// Null means "cannot be sure": no file on disk to patch, an `old_string` that does not match,
-// an unreadable file. A guard that is unsure stays quiet.
-export function afterText (path, toolInput, read = readOnDisk) {
+/**
+ * The file as it will read after the write: a Write's content, or an Edit replayed on the file on
+ * disk. Null when that can't be worked out, and the guard then stays quiet.
+ */
+export function afterText (path        , toolInput                       , read           = readOnDisk) {
   if (typeof toolInput?.content === 'string') return toolInput.content
 
   const edits = Array.isArray(toolInput?.edits)
@@ -118,79 +106,54 @@ export function afterText (path, toolInput, read = readOnDisk) {
   return text
 }
 
-function readOnDisk (path) {
+function readOnDisk (path        ) {
   try { return readFileSync(path, 'utf8') } catch { return null }
 }
 
 // ---- the decision -------------------------------------------------------------------
 
-export function decide (filePath, toolInput, read = readOnDisk) {
+/** The surfaces this write declares that the file on disk does not. */
+export function newSurfaces (
+  filePath                    , toolInput                       , read           = readOnDisk
+) {
   const path = String(filePath ?? '')
-  if (!watched(path)) return null
+  if (!watched(path)) return []
 
   const after = afterText(path, toolInput, read)
-  if (after === null) return null
+  if (after === null) return []
   const now = surfacesIn(path, after)
-  if (!now || now.size === 0) return null
+  if (!now || now.size === 0) return []
 
-  // Absent from disk entirely -> a brand new file, so every surface in it is new.
+  // A new file: every surface in it is new.
   const previous = read(path)
   const before = previous === null ? new Set() : (surfacesIn(path, previous) ?? new Set())
 
-  const added = [...now].filter((surface) => !before.has(surface))
-  if (!added.length) return null
-
-  return [
-    'This declares a custom UI surface. On Aspen the page is the LAST tier: a surface built ' +
-    'over fields the model does not hold has nothing behind it — the values it shows cannot be ' +
-    'listed, filtered, sorted, reported on, read by a trigger, or seen by the MCP, and ' +
-    'the next surface that needs them reimplements them. Metadata can\'t be deleted yet, so ' +
-    'this is the last cheap moment to change tier.',
-    'New here:\n' + added.map((surface) => `  - ${surface}`).join('\n'),
-    'Before this lands, say which object and fields it reads, and why a `layout_p`, ' +
-    '`list_view_p` or `tab_p` cannot carry it. A derived number belongs in a stored field ' +
-    'maintained by a trigger on its inputs; a set of states belongs in a `lifecycle_p`; a rule ' +
-    'about what may be saved belongs in a before-trigger with `error::bail!`, because the page ' +
-    'is bypassed by the data API, the MCP and every bulk load.',
-    'The `model-first` skill has the placement table to fill in. If the model is already there ' +
-    'and this genuinely renders what no layout can — an editable grid, a chart, a timeline, a ' +
-    'multi-object workspace — that is a real answer: say so and carry on.'
-  ].join('\n\n')
+  return [...now].filter((surface) => !before.has(surface))
 }
 
-export const ask = (reason) => JSON.stringify({
-  hookSpecificOutput: {
-    hookEventName: 'PreToolUse',
-    permissionDecision: 'ask',
-    permissionDecisionReason: reason
-  }
-})
+/** The one line a person approving the write reads. */
+export const surfaceQuestion = (added          ) =>
+  `New custom UI surface: ${added.join('; ')}. Allow it if a page, not metadata, is right for it.`
 
-async function readStdin () {
-  if (process.stdin.isTTY) return {}
-  const chunks = []
-  for await (const chunk of process.stdin) chunks.push(chunk)
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') } catch { return {} }
-}
+/** What the model is told to do about the new surfaces. */
+export const surfaceNote = (added          ) => [
+  'This declares a custom UI surface. On Aspen the page is the LAST tier: a surface built ' +
+  'over fields the model does not hold has nothing behind it: the values it shows cannot be ' +
+  'listed, filtered, sorted, reported on, read by a trigger, or seen by the MCP, and ' +
+  'the next surface that needs them reimplements them. Metadata can\'t be deleted yet, so ' +
+  'this is the last cheap moment to change tier.',
+  'New here:\n' + added.map((surface) => `  - ${surface}`).join('\n'),
+  'Before this lands, say which object and fields it reads, and why a `layout_p`, ' +
+  '`list_view_p` or `tab_p` cannot carry it. A derived number belongs in a stored field ' +
+  'maintained by a trigger on its inputs; a set of states belongs in a `lifecycle_p`; a rule ' +
+  'about what may be saved belongs in a before-trigger that rejects the row with a field error, because the page ' +
+  'is bypassed by the data API, the MCP and every bulk load.',
+  'The `model-first` skill has the placement table to fill in. If the model is already there ' +
+  'and this genuinely renders what no layout can (an editable grid, a chart, a timeline, a ' +
+  'multi-object workspace), that is a real answer: say so and carry on.'
+].join('\n\n')
 
-// "Am I being run, or imported?" -- Node percent-encodes a module's own URL and resolves it
-// through symlinks; argv[1] is the raw path it was invoked with. Comparing the two as strings
-// holds only for an unremarkable POSIX path -- it is false for every Windows path, any path
-// with a space, and any symlinked dir -- and a false here is a silent no-op, exit 0 and no
-// output, which the host cannot tell apart from "allowed".
-function invokedDirectly () {
-  const argv = process.argv[1]
-  if (!argv) return false
-  if (import.meta.url === pathToFileURL(argv).href) return true
-  try { return import.meta.url === pathToFileURL(realpathSync(argv)).href } catch { return false }
-}
-
-if (invokedDirectly()) {
-  try {
-    const payload = await readStdin()
-    const input = payload?.tool_input
-    const reason = decide(input?.file_path, input)
-    if (reason) process.stdout.write(ask(reason))
-  } catch { /* a guard that crashes must not take the session with it */ }
-  process.exit(0)
+export function decide (filePath                    , toolInput                       , read           = readOnDisk) {
+  const added = newSurfaces(filePath, toolInput, read)
+  return added.length ? surfaceNote(added) : null
 }

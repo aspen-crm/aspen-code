@@ -1,6 +1,6 @@
 ---
 name: metadata
-description: Use when authoring or changing Aspen metadata in metadata/custom/ — objects, fields, picklists, layouts, list views, tabs, tab collections, lifecycles, record types, or an extends overlay on a platform component — and validating it offline with aspen compile --metadata.
+description: Use when authoring or changing Aspen metadata in metadata/custom/ (objects, fields, picklists, layouts, list views, tabs, tab collections, lifecycles, record types, or an extends overlay on a platform component) and validating it offline with aspen compile --metadata.
 ---
 
 # Authoring metadata
@@ -9,15 +9,14 @@ You write JSON into `metadata/custom/`, one file per component; `aspen compile -
 validates it offline with the instance's own validator and writes the resolved result to
 `metadata/compiled/`. Creating something? `lean-data-model` and `model-first` come first. The
 instance directory's `AGENTS.md` owns paths and naming; the docs own each type's attributes.
-Not routed here from `using-aspen`? Read its "Where the docs are wrong" table first.
 
 ## The loop
 
 1. **Read the docs page for each ctype you touch** (table below) through `aspen-docs`, then copy
    a shape rather than inventing one, best source first:
-   - `metadata/active/<ctype path>/` — custom components already deployed on this instance.
-   - `metadata/platform/<ctype path>/` — the platform's own components.
-   - `metadata/compiled/` — the resolved result after a compile, every default filled in; strip
+   - `metadata/active/<ctype path>/` holds custom components already deployed on this instance.
+   - `metadata/platform/<ctype path>/` holds the platform's own components.
+   - `metadata/compiled/` holds the resolved result after a compile, every default filled in; strip
      resolved-only keys when you copy.
    - The sample instances, when none of these has the shape or you want one wired to the rest
      (object, layout, list view, tab, collection): [samples.md](../using-aspen/samples.md).
@@ -26,18 +25,19 @@ Not routed here from `using-aspen`? Read its "Where the docs are wrong" table fi
    `jq '.fields[] | select(.type=="picklist")' metadata/platform/object_p/opportunity_p.json`.
    Read attribute names and enum values rather than finding them by failed compiles.
    [metadata-shapes.md](metadata-shapes.md) has the shapes with no example to copy: a dot-walked
-   list-view column, a `custom_page` tab, a `query-filter` on the current user, an undocumented
+   list-view column, a page tab, a `query-filter` on the current user, an undocumented
    enum.
 
 2. **Author into `metadata/custom/`** at the path `AGENTS.md` gives; subcomponents nest in their
    parent type's directory (`object_p/layout_p/`, `object_p/list_view_p/`, `object_p/tab_p/`,
    `object_p/picklist_p/`). File name = component name + `.json`.
    - **New component:** `"name"`, ending `_c`.
-   - **Changing a platform component:** an overlay of `ctype`, `"extends": "<platform name>"` and
-     only the attributes you change (new fields go in its `fields`) — nothing else. `extends`
-     appears only in `custom/`; the extended platform objects in `metadata/active/object_p/` are
-     real examples. Leave out identifying attributes such as a layout's `object` ("is locked and
-     cannot be extended").
+   - **Changing a platform component:** first read its `extensibility` and `locks` in
+     `metadata/platform/` ([platform-overlays.md](platform-overlays.md)). The overlay is `ctype`,
+     `"extends": "<platform name>"` and only the attributes you change (new fields go in its
+     `fields`), nothing else. `extends` appears only in `custom/`; the extended platform objects
+     in `metadata/active/object_p/` are real examples. Leave out identifying attributes such as a
+     layout's `object` ("is locked and cannot be extended").
    - **Written by a script you wrote** (a generator emitting many files): review its output as
      if you wrote each file. Each new object passes `lean-data-model`; a child reachable from its
      parent's layout gets no tab; `metadata-reviewer` reads the diff before deploy. Fix the
@@ -51,9 +51,6 @@ Not routed here from `using-aspen`? Read its "Where the docs are wrong" table fi
      of custom", and `extends` works only on a child that exists ("extension for nonexistent
      component"). `field` may be any field, so `{"name": "ccode_c", "field": "ccode_p"}` reaches a
      platform field from an object type, a layout section or a related-list column.
-   - **No authored file carries `mtype` or `namespace`** ("unknown fields: mtype", "namespace
-     field not allowed in input"), even though the instance `AGENTS.md` "Every metadata file"
-     example shows both — that example is wrong at CLI 26.4.1.
 
 3. **Compile:** `aspen compile --metadata`. Nothing leaves the machine; it validates `custom/`
    against `active/` + `platform/` exactly as `checkin-prep` would. A failure prints
@@ -81,7 +78,7 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
 
 | For | Page |
 |---|---|
-| Naming, namespaces, the common attributes | `https://aspencrm.gitbook.io/docs/platform/introduction/components-overview` |
+| Naming, namespaces, the common attributes | `https://docs.aspencrm.ai/platform/introduction/components-overview` |
 | Where a file goes, `name` vs `extends`, overlays | `…/platform/introduction/managing-component-files` |
 | Field types, subtypes and their attributes (lookups, polyids, currency, picklists) | `…/platform/component-types/field` |
 | Object, object type, picklist, layout, list view, tab, tab collection, lifecycle, … | `…/platform/component-types/<type>` (e.g. `list-view`, `tab-collection`) |
@@ -93,8 +90,12 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
   Leaving platform children out of an overlay doesn't drop them, and reordering is fine.
 - **An object is reachable only with a layout, a list view, and a tab placed in a tab
   collection.** After creating one, check all exist.
+- **A new object with a layout, list view or tab needs `"uses-layouts": true`.** It defaults to
+  `false`, which fails each of them "cannot be checked in for object <x> because the object does
+  not have uses-layouts enabled". It is permanently locked, so set it when you create the object;
+  with it on, each of the object's object types needs an active layout of its own.
 - **An overlay's custom children are the whole custom list.** A tab collection overlay (adding
-  tabs to `aspen_crm_p`) must keep listing every custom tab already deployed (read them from
+  tabs to `crm_p`) must keep listing every custom tab already deployed (read them from
   `active/`). Its platform tabs are locked: add beside them.
 - **List-view filters have no date offsets.** `TODAY()` and `NOW()` exist; "next quarter" is a
   static range someone must edit. Say so.
@@ -121,6 +122,6 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
   for a custom field, or `{"name": "<platform field minus _p>_c", "field": "<platform field>"}`
   for a platform one.
 - **A platform overlay is refused, or a write fails "Field '<x>_p' is not allowed for object
-  type":** read [platform-overlays.md](platform-overlays.md) — what each refusal means, and the
+  type":** read [platform-overlays.md](platform-overlays.md): what each refusal means, and the
   `_p` fields a compile adds that object types don't get. Deploy a platform overlay as its own
   package, so one rejection can't take your custom work with it.

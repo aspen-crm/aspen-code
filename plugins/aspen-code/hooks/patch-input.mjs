@@ -2,31 +2,61 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, basename, resolve, join } from 'node:path'
 
-export const readText = path => { try { return readFileSync(path, 'utf8') } catch { return null } }
-export function filePath(path, cwd) {
+                           
+                      
+                      
+                       
+ 
+                                             
+                    
+                   
+                    
+                  
+                         
+                  
+ 
+                              
+                    
+                        
+              
+                  
+ 
+                                                      
+// `before` is the target as the patch found it, `original` the source; they differ on a move.
+                              
+                
+              
+                       
+                         
+                        
+                  
+ 
+
+export const readText = (path        )                => { try { return readFileSync(path, 'utf8') } catch { return null } }
+export function filePath(path        , cwd        )         {
   const absolute = resolve(cwd, path)
   try { return realpathSync(absolute) } catch {}
   const parent = dirname(absolute)
   return parent === absolute ? absolute : join(filePath(parent, cwd), basename(absolute))
 }
 // A file the UI guards judge: the instance's UI project or its custom metadata. A patch that
-// cannot be previewed for one of these is refused; for any other file it is left to the tool.
-const inAspen = path => /(^|[/\\])(typescript|metadata[/\\]custom)([/\\]|$)/.test(path)
-const normalizeLine = line => line.trim().replace(/[\u2018-\u201b]/g, "'").replace(/[\u201c-\u201f]/g, '"').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\u00a0\u2002-\u200a\u202f\u205f\u3000]/g, ' ')
-function locate(lines, needle, from, eof = false) {
+// cannot be previewed for one of these throws; for any other file it is left to the tool.
+const inAspen = (path        ) => /(^|[/\\])(typescript|metadata[/\\]custom)([/\\]|$)/.test(path)
+const normalizeLine = (line        ) => line.trim().replace(/[\u2018-\u201b]/g, "'").replace(/[\u201c-\u201f]/g, '"').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\u00a0\u2002-\u200a\u202f\u205f\u3000]/g, ' ')
+function locate(lines          , needle          , from        , eof = false) {
   if (!needle.length) return from
-  for (const normalize of [s => s, s => s.trimEnd(), s => s.trim(), normalizeLine]) {
+  for (const normalize of [(s        ) => s, (s        ) => s.trimEnd(), (s        ) => s.trim(), normalizeLine]) {
     for (let i = eof ? Math.max(from, lines.length - needle.length) : from; i <= lines.length - needle.length; i++) {
       if (needle.every((line, j) => normalize(lines[i + j]) === normalize(line))) return i
     }
   }
   throw new Error('patch context does not match the file; re-read it and use current context')
 }
-function updatedText(before, body) {
+function updatedText(before               , body          ) {
   if (before === null) throw new Error('cannot read the file to inspect its patch')
   const lines = before.replace(/\r\n/g, '\n').split('\n')
   if (lines.at(-1) === '') lines.pop()
-  const replacements = []
+  const replacements                               = []
   let cursor = 0, i = 0
   while (i < body.length) {
     const header = body[i]
@@ -67,12 +97,12 @@ function updatedText(before, body) {
   if (lines.at(-1) !== '') lines.push('')
   return lines.join('\n')
 }
-export function patchFiles(command, cwd, read = readText) {
+export function patchFiles(command         , cwd        , read           = readText)                {
   if (typeof command !== 'string') throw new Error('missing apply_patch command')
   const lines = command.trim().replace(/\r\n/g, '\n').split('\n')
   if (lines.shift() !== '*** Begin Patch' || lines.pop() !== '*** End Patch') throw new Error('expected an apply_patch document')
-  const changes = [], virtual = new Map()
-  const current = path => virtual.has(path) ? virtual.get(path) : read(path)
+  const changes                = [], virtual = new Map                       ()
+  const current = (path        ) => virtual.has(path) ? virtual.get(path)                  : read(path)
   let i = 0
   while (i < lines.length) {
     const header = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(lines[i++])
@@ -92,10 +122,17 @@ export function patchFiles(command, cwd, read = readText) {
       } else if (kind === 'Update') after = updatedText(before, body)
       else if (body.length) throw new Error('a Delete File header cannot contain a hunk')
     } catch (error) {
-      if (inAspen(source) || inAspen(target)) throw new Error(`${raw}: ${error.message}`)
+      if (inAspen(source) || inAspen(target)) throw new Error(`${raw}: ${(error         ).message}`)
       // The native patch tool validates unrelated files; Aspen has no policy for them.
     }
-    changes.push({ source, path: target, before: target === source ? before : current(target), content: after, deleted: kind === 'Delete' })
+    changes.push({
+      source,
+      path: target,
+      before: target === source ? before : current(target),
+      original: before,
+      content: after,
+      deleted: kind === 'Delete'
+    })
     if (source !== target || kind === 'Delete') virtual.set(source, null)
     if (kind !== 'Delete') virtual.set(target, after)
   }

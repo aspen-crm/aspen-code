@@ -1,8 +1,8 @@
 {
   "name": "aspen-code",
   "displayName": "Aspen Code",
-  "description": "Build on an Aspen instance with the aspen CLI: install it, sign in with OAuth, author metadata and Rust triggers, validate offline, deploy through the check-in chain, and verify.",
-  "version": "0.0.30",
+  "description": "Build on an Aspen instance with the aspen CLI: install it, log in with OAuth, author metadata, Rust triggers and web APIs, and TypeScript pages, validate offline, deploy through the check-in chain, and verify.",
+  "version": "26.4.2-build.1",
   "author": {
     "name": "Aspen CRM"
   },
@@ -13,6 +13,7 @@
     "veeva",
     "crm",
     "metadata",
-    "rust"
+    "rust",
+    "typescript"
   ]
 }

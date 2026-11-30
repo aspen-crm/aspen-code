@@ -1,7 +1,7 @@
 # The sample instances
 
 [aspen-crm/aspen-samples](https://github.com/aspen-crm/aspen-samples) holds three working
-instances, each modelled on a customer segment: `medtech` (capital equipment and its installed
+instances, each modeled on a customer segment: `medtech` (capital equipment and its installed
 base), `startup` (B2B SaaS, three revenue motions on one pipeline) and `vc` (an early-stage fund,
 capital out and capital in). Each has `metadata/custom/`, `rust/src/lib.rs` with its
 `rust/aspen.server.json`, and `seed/` (a loader and the data it generates). None has a TypeScript
@@ -46,7 +46,7 @@ Paths are under `<sample>/metadata/custom/` unless they start with `rust/`.
 | A new record type on a platform object, with its own layout | `vc` `object_p/object_type_p/opportunity_p.commitment_c.json` and `object_p/layout_p/opportunity_p.commitment_lay_c.json` |
 | A layout for a custom object; an overlay on a platform layout | `object_p/layout_p/<object>.layout_c.json`; `object_p/layout_p/opportunity_p.layout_p.json` |
 | A list view on a custom object; a custom list view on a platform object | `object_p/list_view_p/<object>.list_view_c.json`; `medtech` `object_p/list_view_p/case_p.service_lv_c.json` |
-| A tab, and the tab-collection overlay that places it | `object_p/tab_p/<object>.tab_c.json`, `tab_collection_p/aspen_crm_p.json` |
+| A tab, and the tab-collection overlay that places it | `object_p/tab_p/<object>.tab_c.json`, the overlay in `tab_collection_p/` |
 | A global picklist; an object picklist; items added to a platform picklist | `picklist_p/`; `object_p/picklist_p/`; `object_p/picklist_p/case_p.type_p.json` |
 | A picklist filter narrowing a platform picklist | `medtech` `picklist_p/picklist_filter_p/product_p.type_filter_c.json` |
 | A before-trigger that rejects a save with a field error | `medtech` `rust/src/lib.rs` (a deal in committee review needs its committee date); `vc` (a passed deal needs its reason) |

@@ -1,43 +1,54 @@
 name: release
-# Attaches <plugin>.zip for every plugin folder at the tagged commit to a release, which the no-git
-# marketplace (setup/marketplace.json, naming that tag) installs from. Then moves the
-# `release/<x.y.z>` branch for the x-platform release the tag is pinned to, so instances on that
-# release can follow it, and keeps GitHub's Latest on main's newest release.
+# Publishing pushes a release/<x.y.z> branch and an aspen-code--v<version> tag. A tag gets a GitHub
+# release with aspen-code.zip (the plugin folder at the tag); a push to main marks main's version
+# the latest release, which the no-git marketplace (setup/marketplace.json) installs from.
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['aspen-code--v*']
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to (re)attach the zip to, e.g. v0.0.1
+        description: Tag to (re)attach the zip to, aspen-code--v<x.y.z>-build.<N>
         required: true
 permissions:
   contents: write
 jobs:
   zip:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Zip and attach every plugin
+      - run: git archive --format=zip --prefix=aspen-code/ -o aspen-code.zip "$TAG:plugins/aspen-code"
+      - run: gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "" --latest=false
+      - run: gh release upload "$TAG" aspen-code.zip --clobber
+  latest:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-latest
+      cancel-in-progress: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version="$(jq -r .version plugins/aspen-code/.claude-plugin/plugin.json)"
+          echo "TAG=aspen-code--v${version}" >> "$GITHUB_ENV"
+      # The tag's zip job creates its release; marking it latest before the zip is attached would
+      # break the no-git marketplace's download.
+      - name: Wait for the release to hold aspen-code.zip
         run: |
-          for name in $(git ls-tree --name-only "$TAG:plugins"); do
-            git archive --format=zip --prefix="$name/" -o "$name.zip" "$TAG:plugins/$name"
-            gh release upload "$TAG" "$name.zip" --clobber
+          for _ in $(seq 60); do
+            assets="$(gh release view "$TAG" --json assets -q '.assets[].name' 2>/dev/null || true)"
+            grep -qx aspen-code.zip <<< "$assets" && exit 0
+            sleep 10
           done
-      # Fast-forward only: a tag that is not ahead of the branch fails here instead of rewinding it.
-      - name: Move release/<pinned x-platform release> to the tag
-        run: |
-          rel=$(git show "$TAG:plugins/aspen-code/xplatform.json" | jq -r .release)
-          git push origin "$(git rev-parse "$TAG^{commit}"):refs/heads/release/$rel"
-      # A fix published from an older release's branch must not become Latest.
-      - name: Keep Latest on main
-        run: |
-          git merge-base --is-ancestor "$TAG" origin/main && exit 0
-          for t in $(gh release list --limit 50 --exclude-drafts --exclude-pre-releases --json tagName -q '.[].tagName'); do
-            if git merge-base --is-ancestor "$t" origin/main; then gh release edit "$t" --latest; exit 0; fi
-          done
+          echo "::error::$TAG has no aspen-code.zip; attach it with workflow_dispatch, then re-run"
+          exit 1
+      - run: gh release edit "$TAG" --latest

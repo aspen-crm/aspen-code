@@ -1,6 +1,6 @@
 ---
 name: getting-started
-description: Use when the aspen CLI is missing or out of date, not signed in or signed in to the wrong instance, there is no instance directory yet, or its build dependencies (Rust toolchain, crates, Node, npm packages) are missing — a fresh machine, a first session, or when the session-start note says so.
+description: Use when the aspen CLI is missing or out of date, not logged in or logged in to the wrong instance, there is no instance directory yet, or its build dependencies (Rust toolchain, crates, Node, npm packages) are missing, such as a fresh machine, a first session, or when the session-start note says so.
 ---
 
 # Getting started
@@ -8,7 +8,7 @@ description: Use when the aspen CLI is missing or out of date, not signed in or 
 Six steps, each ending in a check. Start at the first one not yet done; the session-start note
 usually says which.
 
-## 1. Install or update the CLI — with consent
+## 1. Install or update the CLI with consent
 
 **Installed already: update it**, since a found CLI is often behind the promoted release:
 
@@ -18,7 +18,7 @@ aspenup update          # in an instance directory: the aspen toolchain that ins
 ```
 
 `self update` never changes which `aspen` runs; in an instance directory the proxy runs the
-toolchain that instance serves. Don't install a newer toolchain than the instance serves — that is
+toolchain that instance serves. Don't install a newer toolchain than the instance serves; that is
 the `instance.cli-matches-instance` mismatch. Report the versions before and after, then step 2.
 
 **Not installed:** the CLI ships as **aspenup**, a launcher that installs `aspen` and `aspenc` and
@@ -27,7 +27,7 @@ install from the instance's environment: `<cdn>` = `https://static-assets.<app d
 domain being the last two labels of the instance host (`https://abc.aspen-crm2.com/acme.com/dev` →
 `https://static-assets.aspen-crm2.com`). Ask for the instance URL if you don't have it; for a
 custom-domain host, ask for their `static-assets.` host. An existing install whose `aspenup show`
-prints another `cdn:` can't serve this instance — tell the user and, with consent, reinstall.
+prints another `cdn:` can't serve this instance; tell the user and, with consent, reinstall.
 
 Say what it does (downloads from `<cdn>`, installs to `~/.aspen`). **Required:** ask before
 running it:
@@ -37,21 +37,19 @@ curl --proto '=https' --tlsv1.2 -LsSf <cdn>/tooling/latest/cli/installer.sh | sh
 ```
 
 ```powershell
-irm <cdn>/tooling/latest/cli/installer.ps1 | iex
+& ([scriptblock]::Create((irm <cdn>/tooling/latest/cli/installer.ps1))) -Yes -NoModifyPath
 ```
 
-On macOS/Linux, `-y` answers the installer's own prompt (the user's consent to you is the
-confirmation) and `--no-modify-path` leaves the shell profile alone. On Windows the installer asks
-"Proceed?" itself and adds `~\.aspen\bin` to the user's PATH for new terminals; with no terminal
-to ask on (most agent shells) it refuses: "'Proceed?' has no terminal to ask on". Then, or if the
-host blocks the command, don't work around it: give the user the command for their OS to run in a
-terminal and wait for them.
+`-y`/`-Yes` answers the installer's own prompt (the user's consent to you is the confirmation) and
+`--no-modify-path`/`-NoModifyPath` leaves the shell profile and PATH alone. If the host blocks the
+command, don't work around it: give the user the command for their OS to run in a terminal and
+wait for them.
 
 **Check:** `~/.aspen/bin/aspen --version` (Windows: `& "$HOME\.aspen\bin\aspen.exe" --version`).
 This session's PATH predates the install, so use that full path for the rest of the session. Don't
 suggest a PATH or shell-profile change, even when the installer prints one.
 
-## 2. Sign in — you run it, the user approves in the browser
+## 2. Run the login for the user to approve in the browser
 
 `aspen login` is OAuth in a browser. Under an agent it refuses ("Interactive login is not
 supported (an agent is driving this invocation)") unless told the user is there: `--agent no`
@@ -59,7 +57,7 @@ overrides the agent detection for that command, `ASPEN_INTERACTIVE=1` the termin
 Never pass `--api-key`/`-k`; the guard hook refuses any other shape of `aspen login`.
 
 The instance URL looks like `https://<host>/<domain>/<instance>` (the browser address minus
-anything after the instance name). Tell the user a browser will open for them to sign in and
+anything after the instance name). Tell the user a browser will open for them to log in and
 approve, then run it with a timeout of at least 6 minutes (the CLI waits up to 5):
 
 ```sh
@@ -77,17 +75,17 @@ $env:ASPEN_INTERACTIVE='1'; aspen login -i https://<host>/<domain>/<instance> --
   `aspen login -i <url>` in their own terminal, where the CLI can ask them.
 - **Denied or timed out:** say so and offer to run it again.
 
-The CLI holds one login at a time; say so before signing in while it is signed in elsewhere.
+The CLI holds one login at a time; say so before logging in while it is logged in elsewhere.
 
 **Check:** `aspen doctor` in the instance directory reports `instance.logged-in` and
 `instance.credential-accepted` as `ok`. Before a directory exists, read only the `instance` field
 of `~/.config/aspen/credentials.json` (Windows: `%APPDATA%\aspen\credentials.json`).
 
-## 3. Create the instance directory — `aspen init`
+## 3. Create the instance directory with `aspen init`
 
 It needs the login and creates a folder named after the instance **under** the directory you give
 it. Always `aspen init --dir ~/Aspen` (Windows: `$HOME\Aspen`), which creates
-`~/Aspen/<domain>_<instance>` — `<dir>` below — unless the user names another parent folder. Never
+`~/Aspen/<domain>_<instance>` (`<dir>` below) unless the user names another parent folder. Never
 let it default to the folder this session started in: an instance buried in an unrelated project
 is one the next session can't find. A guard hook asks before any other location.
 
@@ -96,38 +94,42 @@ overwrites a file you authored; run again from inside an instance directory, it 
 clone or refreshes `platform/` and `active/`. The layout is in the *Aspen CLI Developer Guide*
 (`aspen-docs`). Stay where you are until step 6.
 
-**Check:** `<dir>/.aspen/config.toml` exists and names the instance you signed in to.
+**Check:** `<dir>/.aspen/config.toml` exists and names the instance you logged in to.
 
 ## 4. Install the project's dependencies
 
 `aspen init` installs nothing. Building needs the Rust toolchain the crate pins (with
 `wasm32-wasip2`) and its crates, and Node `^24.11.1` / npm `^11.6.2` plus `typescript/`'s
-packages. The bundled script, resolved from this skill's directory, does all of it:
+packages. The bundled script, resolved from this skill's directory, installs all of it but Node:
 
 ```sh
 node "<this skill's dir>/scripts/install-deps.mjs" <dir>                   # the plan; changes nothing
 node "<this skill's dir>/scripts/install-deps.mjs" <dir> --run             # the project's dependencies
-node "<this skill's dir>/scripts/install-deps.mjs" <dir> --run --machine   # also rustup / Node for this user
+node "<this skill's dir>/scripts/install-deps.mjs" <dir> --run --machine   # also rustup for this user
 ```
 
-1. **Show the user the plan.** Its two kinds of step need separate consent: *project* (pinned Rust
-   toolchain, `cargo fetch --locked`, `npm ci`/`npm install` in `typescript/`) and *machine*
-   (rustup via rustup.rs or winget; Node via nvm, fnm, winget or Homebrew — name the tool and how).
-2. **Run it** with `--run`, plus `--machine` only if the user agreed to those steps. Exit 0: all
-   installed; 3: stopped at a machine step it wasn't allowed to do, or one printed `manual` (hand
-   that to the user); 1: a step failed.
+1. **Show the user the plan.** Its two types of step need separate consent: *project* (pinned
+   Rust toolchain, `cargo fetch --locked`, `npm ci`/`npm install` in `typescript/`) and *machine*
+   (rustup via rustup.rs or winget). The `node` step is the user's: the plugin's hooks and this
+   script run on that Node, so when it is `manual`, hand the user the command its note gives
+   and have them start a new session once `node --version` is in range.
+2. **Run it** with `--run`, plus `--machine` only if the user agreed to it. Exit 0: all
+   installed; 3: stopped at a step it wasn't allowed to do, or one printed `manual` (hand that to
+   the user); 1: a step failed, and its line says why.
 3. **npm** installs from public `registry.npmjs.org` whatever the user's `.npmrc` says; never edit
-   `.npmrc`. If npm fails: a network that reaches only a mirror → `--configured-registry`; a
-   `package-lock.json` resolved through a mirror → ask, then delete it and `typescript/node_modules`
-   and re-run.
-4. The first `npm install` writes `typescript/package-lock.json` — suggest committing it.
+   `.npmrc`. If npm fails: a network that reaches only a mirror → `--configured-registry`; a TLS
+   certificate error (a TLS-intercepting proxy) → the user sets `NODE_EXTRA_CA_CERTS` (for cargo,
+   `CARGO_HTTP_CAINFO`) to the proxy's CA certificate, then re-run; never turn off certificate
+   checks; a `package-lock.json` resolved through a mirror → ask, then delete it and
+   `typescript/node_modules` and re-run.
+4. The first `npm install` writes `typescript/package-lock.json`; suggest committing it.
 5. rustup installs with `--no-modify-path`; don't suggest a PATH or shell-profile change. The
    script finds rustup in `~/.cargo/bin` itself. `aspen compile` and `aspen doctor` run `cargo`
    and `rustup` from PATH, so when `cargo` isn't on it, put `PATH="$HOME/.cargo/bin:$PATH"` in
    front of them. On Windows, Rust also needs the Visual Studio C++ Build Tools, which the script
    can't install; say so.
 
-## 5. Check the directory — `aspen doctor`
+## 5. Check the directory with `aspen doctor`
 
 ```sh
 aspen doctor --dir <dir>   # one {id, section, status, message, fix?} per finding
@@ -137,8 +139,8 @@ After step 4 every `toolchain.*`, `rust.*` and `typescript.*` check is `ok` exce
 `rust.component-built` and `typescript.bundle-built`, which warn until the first build. A failing
 dependency check: re-run the script, which does only what is missing. Stop and tell the user on:
 
-- `instance.cli-matches-instance` — CLI and instance on different releases (`diagnose`).
-- `configuration.record-matches-login` — signed in to another instance; back to step 2 with this
+- `instance.cli-matches-instance`: CLI and instance on different releases (`diagnose`).
+- `configuration.record-matches-login`: logged in to another instance; back to step 2 with this
   directory's URL.
 
 ## 6. Move the session into the new directory
@@ -150,7 +152,7 @@ hooks know which instance the session builds.
   host kept the session where it started (it does when `<dir>` is outside it).
 - **Codex:** a thread stays in the folder it started in, so this one can't move.
 
-When the session can't move — **Required:** stop here and ask the user to start a new session in
+When the session can't move, **Required:** stop here and ask the user to start a new session in
 `<dir>` (Claude Code: `claude` from that folder; Codex: add `<dir>` as a project and start a new
 thread in it), then send the first prompt there. Don't build in this one; until the user switches,
 run each `aspen` command as `cd <dir> && …`.
