@@ -9,6 +9,16 @@
       "name": "aspen-code",
       "source": "./plugins/aspen-code",
       "description": "Install the aspen CLI, sign in with OAuth, then author metadata and Rust triggers, compile, deploy and verify."
+    },
+    {
+      "name": "aspen-instance-migration",
+      "source": "./plugins/aspen-instance-migration",
+      "description": "Copy records from one Aspen instance to another: map objects, fields and picklist values with the user, preflight, dry run, pilot, bulk load through the REST API, and verify."
+    },
+    {
+      "name": "aspen-salesforce-migration",
+      "source": "./plugins/aspen-salesforce-migration",
+      "description": "Move records from a Salesforce org or export into an Aspen instance: map each object onto the instance's data model, report the gaps, preflight, extract and load through the REST API, and verify."
     }
   ]
 }

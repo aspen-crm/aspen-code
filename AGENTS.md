@@ -1,7 +1,9 @@
 # Working on aspen-code
 
-The Claude Code + Codex plugin for the aspenup `aspen` CLI. Skills and two read-only agents in
-`plugins/aspen-code/`, one offline SessionStart hook. See [README.md](README.md) for what ships.
+The Claude Code + Codex plugins for the aspenup `aspen` CLI, in one marketplace: `aspen-code`
+(skills, two read-only agents, the hooks) and two add-ons that depend on it,
+`aspen-instance-migration` and `aspen-salesforce-migration`, all in `plugins/`. See
+[README.md](README.md) for what ships.
 
 ## Rules
 
@@ -46,14 +48,17 @@ The Claude Code + Codex plugin for the aspenup `aspen` CLI. Skills and two read-
   hand-edit the pin; re-pin, then re-verify the skills. `main` follows the newest release; each
   release shipped keeps a `release/<x.y.z>` branch (the release workflow moves it), and a fix for
   an older release goes on that branch, never through `main`.
-- **Bump the version in both manifests** on every shipped change.
+- **Plugins read only their own folder.** A file two plugins need is copied, never linked:
+  `scripts/sync-shared.mjs` lists each source and its copies (the pin, the migration loader and
+  its mapping format). Edit the source, run it; the validator fails on a stale copy.
+- **One version for every plugin**, bumped in both manifests of each on every shipped change.
 
 ## Verify before "done"
 
 ```sh
 node scripts/validate.mjs
-node --test plugins/aspen-code/test/*.test.mjs
-claude plugin validate . && claude plugin validate plugins/aspen-code
+node --test plugins/*/test/*.test.mjs
+claude plugin validate . && for p in plugins/*/; do claude plugin validate "$p"; done
 ```
 
 A skill change that states CLI behavior is verified against the CLI (help, source, or a real run

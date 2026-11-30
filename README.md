@@ -60,10 +60,15 @@ document it follows; a person can work it too.
 | `custom-ui` | TypeScript pages and layout sections in `typescript/`: where they go, design tokens and components, build/lint checks, verifying the rendered UI |
 | `build-and-deploy` | `aspen compile` → `save-package` → `checkin-prep` → `checkin-index` → `checkin-deploy` → verify |
 | `diagnose` | Failed compiles/check-ins, version skew, login trouble, triggers that don't fire |
-| `instance-migration` | Copy records from another Aspen instance: map objects, fields and picklist values with the user, preflight, dry run, pilot, bulk load through the REST API, verify |
-| `salesforce-migration` | Records from a Salesforce org or export: map onto this instance's model, report the gaps, preflight, extract and load through `instance-migration`'s loader |
-
 Agents: `schema-explorer` and `metadata-reviewer`, both read-only.
+
+Two add-on plugins carry the migrations, each with one skill. Both depend on `aspen-code`, which
+Claude Code installs alongside:
+
+| Plugin | Skill | When |
+|---|---|---|
+| `aspen-instance-migration` | `instance-migration` | Copy records from another Aspen instance: map objects, fields and picklist values with the user, preflight, dry run, pilot, bulk load through the REST API, verify |
+| `aspen-salesforce-migration` | `salesforce-migration` | Records from a Salesforce org or export: map onto this instance's model, report the gaps, preflight, extract and load through `instance-migration`'s loader |
 
 **Docs:** the plugin connects the [Aspen documentation](https://aspencrm.gitbook.io/docs) as the
 `aspen-docs` MCP server (GitBook's public endpoint, no sign-in). The component-type reference lives
@@ -101,7 +106,11 @@ Not in 0.0.15: the remaining guard hooks.
 |---|---|---|
 | Add the marketplace | `/plugin marketplace add aspen-crm/aspen-code` | `codex plugin marketplace add aspen-crm/aspen-code` |
 | Install | `/plugin install aspen-code@aspen-code` | `codex plugin add aspen-code@aspen-code` |
+| Migrations (optional) | `/plugin install aspen-instance-migration@aspen-code`, `/plugin install aspen-salesforce-migration@aspen-code` | `codex plugin add aspen-instance-migration@aspen-code`, `codex plugin add aspen-salesforce-migration@aspen-code` |
 | Update | `/plugin marketplace update aspen-code` | `codex plugin marketplace upgrade aspen-code` |
+
+**Used the migration skills before 0.0.30?** They were in `aspen-code`; install the add-on plugins
+above to keep them.
 
 **Already have `aspen-code@aspen`?** That is an older copy of this plugin. Uninstall it first
 or you will have two sets of Aspen skills:
@@ -126,17 +135,19 @@ Try: *"Set me up to build on my Aspen instance."*
 
 ```sh
 node scripts/validate.mjs                              # manifests, skills, links
-node --test plugins/aspen-code/test/*.test.mjs         # the session-start hook
-claude plugin validate . && claude plugin validate plugins/aspen-code
+node --test plugins/*/test/*.test.mjs                  # hooks and scripts, every plugin
+claude plugin validate . && for p in plugins/*/; do claude plugin validate "$p"; done
+node scripts/sync-shared.mjs                           # after editing a file another plugin copies
 ```
 
 To try a local change: `claude --plugin-dir ./plugins/aspen-code`, or point the marketplace at
-your checkout (`/plugin marketplace add ~/path/to/aspen-code`). Bump the version in **both**
-`.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` on every change you ship — the
-validator fails if they differ.
+your checkout (`/plugin marketplace add ~/path/to/aspen-code`). Every plugin ships one version:
+bump it in **both** `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` of **each** plugin
+on every change you ship — the validator fails if any differ. An installed plugin reads only its
+own folder, so a file two plugins need is a copy, listed in `scripts/sync-shared.mjs`.
 
 **Pinned to x-platform 26.4.1.** [`plugins/aspen-code/xplatform.json`](plugins/aspen-code/xplatform.json)
-names the release every skill is verified against: CLI, metadata, App API, Rust toolchain, the
+(copied to each add-on) names the release every skill is verified against: CLI, metadata, App API, Rust toolchain, the
 `aspen-crm` crate and the `@aspen-crm/sdk` / `@aspen-crm/x-cli` packages. The validator fails on
 any release, `/api/v…` or SDK version in the shipped text that disagrees with it. To re-pin, fetch
 the release branch in an x-platform checkout, then:
@@ -148,10 +159,10 @@ node scripts/pin-xplatform.mjs ~/src/x-platform origin/release/<x.y.z> --check  
 
 and re-verify every skill against that ref before shipping.
 
-**Releasing:** bump the version in both manifests and in `setup/marketplace.json`'s zip URL
-(the validator checks all three), merge, then publish a GitHub release tagged `v<version>` from
-that commit. The `release` workflow attaches `aspen-code.zip`, which the no-git marketplace
-installs from, and fast-forwards `release/<x.y.z>` (the tag's pinned x-platform release) to the
+**Releasing:** bump the version in every manifest and in `setup/marketplace.json`'s zip URLs
+(the validator checks them all), merge, then publish a GitHub release tagged `v<version>` from
+that commit. The `release` workflow attaches one `<plugin>.zip` per plugin, which the no-git
+marketplace installs from, and fast-forwards `release/<x.y.z>` (the tag's pinned x-platform release) to the
 tag.
 
 **Older releases:** when `main` re-pins, the old release's branch stays where its last tag left it.

@@ -3,18 +3,23 @@
 //
 //   node scripts/validate.mjs [plugin-dir]
 //
-// Manifests agree and are well formed; every skill has frontmatter and is routed from
-// using-aspen; every relative link in a skill resolves; hook commands point at real files; the
+// Manifests agree and are well formed; every plugin ships one version and one pin; every skill
+// has frontmatter and is routed from aspen-code's using-aspen; every relative link in a skill
+// resolves; the files plugins share are in sync; hook commands point at real files; the
 // read-only agents hold no write tools.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { drifted } from './sync-shared.mjs'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'))
 
-export function validatePlugin (root) {
+// The router every skill in every plugin is reached from.
+const routerOf = (root) => readFileSync(join(root, '..', 'aspen-code', 'skills/using-aspen/SKILL.md'), 'utf8')
+
+export function validatePlugin (root, router = routerOf(root)) {
   const claude = json(join(root, '.claude-plugin/plugin.json'))
   const codex = json(join(root, '.codex-plugin/plugin.json'))
   for (const m of [claude, codex]) {
@@ -28,7 +33,6 @@ export function validatePlugin (root) {
   assert.ok(codex.interface?.displayName)
 
   const skills = readdirSync(join(root, 'skills'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name)
-  const router = readFileSync(join(root, 'skills/using-aspen/SKILL.md'), 'utf8')
   for (const skill of skills) {
     const dir = join(root, 'skills', skill)
     const text = readFileSync(join(dir, 'SKILL.md'), 'utf8')
@@ -49,9 +53,11 @@ export function validatePlugin (root) {
   }
 
   // A trigger's failure behavior is the developer's decision; the step that asks for it stays.
-  const serverCode = readFileSync(join(root, 'skills/server-code/SKILL.md'), 'utf8')
-  assert.match(serverCode, /Ask the developer how it fails/, 'server-code: the ask-before-writing error step is missing')
-  assert.ok(serverCode.includes('error-handling.md'), 'server-code: must route to error-handling.md')
+  if (skills.includes('server-code')) {
+    const serverCode = readFileSync(join(root, 'skills/server-code/SKILL.md'), 'utf8')
+    assert.match(serverCode, /Ask the developer how it fails/, 'server-code: the ask-before-writing error step is missing')
+    assert.ok(serverCode.includes('error-handling.md'), 'server-code: must route to error-handling.md')
+  }
 
   // Codex reads these skills too: a Claude Code tool name carries its Codex counterpart beside it.
   for (const skill of skills) {
@@ -60,7 +66,9 @@ export function validatePlugin (root) {
       if (body.includes('AskUserQuestion')) assert.ok(body.includes('request_user_input'), `${skill}/${file}: names AskUserQuestion without Codex's request_user_input`)
     }
   }
-  assert.match(router, /^## In Codex$/m, 'using-aspen: the "In Codex" section is missing')
+  if (skills.includes('using-aspen')) assert.match(router, /^## In Codex$/m, 'using-aspen: the "In Codex" section is missing')
+  // An add-on plugin leans on aspen-code's skills and hooks; Claude Code installs it alongside.
+  if (claude.name !== 'aspen-code') assert.deepEqual(claude.dependencies, ['aspen-code'], `${claude.name}: must depend on aspen-code`)
 
   const hooks = join(root, 'hooks/hooks.json')
   if (existsSync(hooks)) {
@@ -122,6 +130,10 @@ export function validateMarketplace (repoRoot) {
     assert.equal(p.name, result.name, `marketplace entry ${p.name} does not match its plugin`)
     return result
   })
+  // One tag releases every plugin, all verified against one x-platform release.
+  for (const r of results) assert.equal(r.version, results[0].version, `${r.name} ${r.version}: every plugin ships one version, ${results[0].name} is ${results[0].version}`)
+  const out = drifted(repoRoot)
+  assert.deepEqual(out, [], `shared files out of sync; run node scripts/sync-shared.mjs:\n  ${out.join('\n  ')}`)
   // The no-git marketplace (added by URL) lists the same plugins, each from the zip of this
   // commit's own release, never `latest`: a `release/<x.y.z>` branch's copy must install that
   // branch's release, not main's.
@@ -131,8 +143,8 @@ export function validateMarketplace (repoRoot) {
   for (const p of zipMarket.plugins) {
     const { version } = results.find(r => r.name === p.name)
     assert.equal(p.source?.source, 'archive', `setup/marketplace.json: ${p.name} must use an archive source`)
-    assert.equal(p.source.url, `https://github.com/aspen-crm/aspen-code/releases/download/v${version}/aspen-code.zip`,
-      `setup/marketplace.json: ${p.name} must install the v${version} release zip`)
+    assert.equal(p.source.url, `https://github.com/aspen-crm/aspen-code/releases/download/v${version}/${p.name}.zip`,
+      `setup/marketplace.json: ${p.name} must install the v${version} release's ${p.name}.zip`)
   }
   return results
 }

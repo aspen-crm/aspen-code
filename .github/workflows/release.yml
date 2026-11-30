@@ -1,5 +1,5 @@
 name: release
-# Attaches aspen-code.zip (the plugin folder at the tagged commit) to a release, which the no-git
+# Attaches <plugin>.zip for every plugin folder at the tagged commit to a release, which the no-git
 # marketplace (setup/marketplace.json, naming that tag) installs from. Then moves the
 # `release/<x.y.z>` branch for the x-platform release the tag is pinned to, so instances on that
 # release can follow it, and keeps GitHub's Latest on main's newest release.
@@ -23,8 +23,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: git archive --format=zip --prefix=aspen-code/ -o aspen-code.zip "$TAG:plugins/aspen-code"
-      - run: gh release upload "$TAG" aspen-code.zip --clobber
+      - name: Zip and attach every plugin
+        run: |
+          for name in $(git ls-tree --name-only "$TAG:plugins"); do
+            git archive --format=zip --prefix="$name/" -o "$name.zip" "$TAG:plugins/$name"
+            gh release upload "$TAG" "$name.zip" --clobber
+          done
       # Fast-forward only: a tag that is not ahead of the branch fails here instead of rewinding it.
       - name: Move release/<pinned x-platform release> to the tag
         run: |

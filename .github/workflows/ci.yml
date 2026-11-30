@@ -12,4 +12,4 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/validate.mjs
-      - run: node --test plugins/aspen-code/test/*.test.mjs
+      - run: node --test plugins/*/test/*.test.mjs

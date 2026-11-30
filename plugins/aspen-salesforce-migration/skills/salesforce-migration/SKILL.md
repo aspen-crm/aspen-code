@@ -7,14 +7,15 @@ description: Use when moving records from a Salesforce org or a Salesforce expor
 
 Read a **Salesforce** object, map it onto the **Aspen** instance whose directory you are in,
 say what does not fit, and load it. `scripts/sfmigrate.mjs` beside this file does the Salesforce
-half; the Aspen half is the `instance-migration` skill's `migrate.mjs`. The user decides which
-objects move and settles every mapping question; the scripts do everything else. Loaded records
-can be deleted (`instance-migration` has the API), as a separate step the user asks for; new
-objects and fields can't be deleted yet.
+half; the Aspen half is `scripts/migrate.mjs`, the `instance-migration` loader. The user decides
+which objects move and settles every mapping question; the scripts do everything else. Loaded
+records can be deleted (`DELETE /api/v24.3/data/<object>` with `{"data": [{"id_p": …}]}`, on an
+object whose describe says `deletable: true`), only as a separate step the user asks for and
+approves; new objects and fields can't be deleted yet.
 
 ```sh
 SF="<this skill's dir>/scripts/sfmigrate.mjs"
-M="<the instance-migration skill's dir>/scripts/migrate.mjs"
+M="<this skill's dir>/scripts/migrate.mjs"
 node "$SF" --help
 ```
 
@@ -39,9 +40,11 @@ From the target instance directory, with `aspen doctor` clean. `W` is `data/migr
 | 6 | `sfmigrate extract W`, then `migrate load W` (dry run) | the export or Salesforce; Aspen | `extract/`, `reports/plan.md` |
 | 7 | After the user's one yes for the write: `migrate load W --run --limit 20 --then load --run --then verify` | Aspen | target records, `reports/verify.md` |
 
-- Aspen sign-in: `plan` opens one browser tab, and every Aspen command after it reuses that
-  sign-in until an hour passes with none ([instance-migration](../instance-migration/SKILL.md)
-  `## Sign-in`); a load that runs for hours keeps it alive. Run `migrate signout W` when done.
+- Aspen sign-in: `plan` opens one browser tab (run it in the background; it waits for the user),
+  and every Aspen command after it reuses that sign-in, kept in memory and never on disk, until an
+  hour passes with none; a load that runs for hours keeps it alive. Instance refused the signed-in
+  user: `migrate signout W`, then sign in as one who can write the objects. Never ask for an API
+  key or token, and don't run `aspen login` for a migration. Run `migrate signout W` when done.
 - `plan` is describe, the target's describe, probe and draft in one run. `--keep-target` reuses
   `schema/target.json` (no sign-in); `--redraft` drafts settled objects again. An object that had
   no target is drafted again on its own once the target has one.
@@ -55,7 +58,7 @@ From the target instance directory, with `aspen doctor` clean. `W` is `data/migr
   ask again before any `--run`. A pilot is a write: re-running it needs a new yes.
 - Failures the user agrees to leave out go into `accept` in `mapping.json`, by object, field and
   the report's Problem text, with their reason in `note` and the count in `max`
-  ([mapping-format](../instance-migration/mapping-format.md)). A run whose every failure matches
+  ([Aspen mapping format](aspen-mapping-format.md)). A run whose every failure matches
   one exits 0, so the chain completes. Never add an entry the user didn't agree to.
 - `--limit` holds back every object except those other entries match by a field (owners matched
   by email): those load whole in a pilot, so the rows matching on them find them.
