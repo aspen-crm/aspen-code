@@ -163,6 +163,10 @@ test('an instance serving a different release than the pin: says the skills may 
   const out = context({ ...m, pinned: { release: '26.4.1' } })
   assert.match(out, /serves x-platform 26\.4\.2, but this plugin is pinned to 26\.4\.1/)
   assert.match(out, /aspen doctor/)
+  // It names the branch verified for the served release, for both hosts.
+  assert.match(out, /claude plugin marketplace add aspen-crm\/aspen-code#release\/26\.4\.2/)
+  assert.match(out, /codex plugin marketplace add aspen-crm\/aspen-code@release\/26\.4\.2/)
+  assert.match(out, /release\/26\.4\.2\/setup\/marketplace\.json/)
 })
 
 test('an instance serving the pinned release, a local build, or never checked: no pin note', t => {

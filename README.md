@@ -108,7 +108,13 @@ or you will have two sets of Aspen skills:
 `/plugin uninstall aspen-code@aspen`, or `codex plugin remove aspen-code@aspen`.
 
 No git? Claude Code can add `https://raw.githubusercontent.com/aspen-crm/aspen-code/main/setup/marketplace.json`
-instead, which installs the latest release zip; [setup/README.md](setup/README.md) covers Codex.
+instead, which installs that branch's release zip; [setup/README.md](setup/README.md) covers Codex.
+
+**Instance on an older x-platform release?** `main` follows the newest release. Each release the
+plugin has shipped for keeps a `release/<x.y.z>` branch: add the marketplace as
+`aspen-crm/aspen-code#release/<x.y.z>` (Codex: `aspen-crm/aspen-code@release/<x.y.z>`), or with
+`release/<x.y.z>` in place of `main` in the no-git URL. Remove the `aspen-code` marketplace first.
+The session-start note gives these commands when the instance and the plugin's pin differ.
 
 Then start a **new** session. In Codex, review and trust the plugin's hooks (plugin install does
 not trust hooks, and an update with a new hook asks again); without them the skills still work,
@@ -142,8 +148,16 @@ node scripts/pin-xplatform.mjs ~/src/x-platform origin/release/<x.y.z> --check  
 
 and re-verify every skill against that ref before shipping.
 
-**Releasing:** publish a GitHub release tagged `v<version>`. The `release` workflow attaches
-`aspen-code.zip`, which the no-git marketplace (`setup/marketplace.json`) installs from.
+**Releasing:** bump the version in both manifests and in `setup/marketplace.json`'s zip URL
+(the validator checks all three), merge, then publish a GitHub release tagged `v<version>` from
+that commit. The `release` workflow attaches `aspen-code.zip`, which the no-git marketplace
+installs from, and fast-forwards `release/<x.y.z>` (the tag's pinned x-platform release) to the
+tag.
+
+**Older releases:** when `main` re-pins, the old release's branch stays where its last tag left it.
+A fix for that release goes on a branch off `release/<x.y.z>`, with a version that main has not
+used (main moves to the next minor, e.g. 0.1.0, when it re-pins), and is released from there; the
+workflow keeps GitHub's Latest on main's newest release.
 
 ## License
 

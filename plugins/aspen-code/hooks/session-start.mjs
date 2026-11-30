@@ -65,6 +65,15 @@ const installCommand = (cdn) => isWindows
   ? `irm ${cdn}/tooling/latest/cli/installer.ps1 | iex`
   : `curl --proto '=https' --tlsv1.2 -LsSf ${cdn}/tooling/latest/cli/installer.sh | sh -s -- -y --no-modify-path`
 
+// Every x-platform release this plugin has shipped for keeps a `release/<x.y.z>` branch (the
+// release workflow moves it to each tag pinned to that release), so an instance on another
+// release can follow the copy verified for it. Removing the marketplace uninstalls the plugin,
+// hence the install after the add.
+export const repinCommands = (release) =>
+  `Claude Code: \`claude plugin marketplace remove aspen-code\`, then \`claude plugin marketplace add aspen-crm/aspen-code#release/${release}\` ` +
+  `(no git: \`https://raw.githubusercontent.com/aspen-crm/aspen-code/release/${release}/setup/marketplace.json\`), then \`claude plugin install aspen-code@aspen-code\`; ` +
+  `Codex: \`codex plugin marketplace remove aspen-code\`, then \`codex plugin marketplace add aspen-crm/aspen-code@release/${release}\`, then \`codex plugin add aspen-code@aspen-code\``
+
 const nonBlank = (v) => (v && v.trim() ? v : null)
 const isFile = (p) => { try { return statSync(p).isFile() } catch { return false } }
 const isDir = (p) => { try { return statSync(p).isDirectory() } catch { return false } }
@@ -236,7 +245,10 @@ export function context ({ cwd = process.cwd(), env = process.env, home = homedi
   lines.push(update(true))
   const served = here.instance && pinned?.release ? servedRelease(here.instance, env, home) : null
   if (served && served !== pinned.release) {
-    lines.push(`This instance serves x-platform ${served}, but this plugin is pinned to ${pinned.release}: its skills' CLI, SDK, metadata and API facts are verified for ${pinned.release} only. Where a skill disagrees with \`aspen <command> --help\`, \`aspen doctor\` or the installed SDK, those win; tell the user once.`)
+    lines.push(
+      `This instance serves x-platform ${served}, but this plugin is pinned to ${pinned.release}: its skills' CLI, SDK, metadata and API facts are verified for ${pinned.release} only. Where a skill disagrees with \`aspen <command> --help\`, \`aspen doctor\` or the installed SDK, those win; tell the user once.`,
+      `The copy of this plugin verified for ${served} is on its \`release/${served}\` branch. Offer to switch to it, then start a new session: ${repinCommands(served)}. If that add fails, no copy is verified for ${served} yet: add \`aspen-crm/aspen-code\` back and install again.`
+    )
   }
   const deps = missingDependencies(here.dir, env, home)
   if (deps.length) {

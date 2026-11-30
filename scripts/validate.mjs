@@ -116,20 +116,25 @@ export function validatePlugin (root) {
 export function validateMarketplace (repoRoot) {
   const market = json(join(repoRoot, '.claude-plugin/marketplace.json'))
   assert.ok(market.name && market.owner?.name && market.plugins?.length)
-  // The no-git marketplace (added by URL) lists the same plugins, each from its release zip.
-  const zipMarket = json(join(repoRoot, 'setup/marketplace.json'))
-  assert.equal(zipMarket.name, market.name, 'setup/marketplace.json: name differs from the git marketplace')
-  assert.deepEqual(zipMarket.plugins.map(p => p.name), market.plugins.map(p => p.name), 'setup/marketplace.json: plugins differ')
-  for (const p of zipMarket.plugins) {
-    assert.equal(p.source?.source, 'archive', `setup/marketplace.json: ${p.name} must use an archive source`)
-    assert.match(p.source.url, /^https:\/\/github\.com\/aspen-crm\/aspen-code\/releases\/latest\/download\/[\w.-]+\.zip$/)
-  }
-  return market.plugins.map((p) => {
+  const results = market.plugins.map((p) => {
     const root = resolve(repoRoot, p.source)
     const result = validatePlugin(root)
     assert.equal(p.name, result.name, `marketplace entry ${p.name} does not match its plugin`)
     return result
   })
+  // The no-git marketplace (added by URL) lists the same plugins, each from the zip of this
+  // commit's own release, never `latest`: a `release/<x.y.z>` branch's copy must install that
+  // branch's release, not main's.
+  const zipMarket = json(join(repoRoot, 'setup/marketplace.json'))
+  assert.equal(zipMarket.name, market.name, 'setup/marketplace.json: name differs from the git marketplace')
+  assert.deepEqual(zipMarket.plugins.map(p => p.name), market.plugins.map(p => p.name), 'setup/marketplace.json: plugins differ')
+  for (const p of zipMarket.plugins) {
+    const { version } = results.find(r => r.name === p.name)
+    assert.equal(p.source?.source, 'archive', `setup/marketplace.json: ${p.name} must use an archive source`)
+    assert.equal(p.source.url, `https://github.com/aspen-crm/aspen-code/releases/download/v${version}/aspen-code.zip`,
+      `setup/marketplace.json: ${p.name} must install the v${version} release zip`)
+  }
+  return results
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
