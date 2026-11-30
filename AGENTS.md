@@ -43,7 +43,9 @@ The Claude Code + Codex plugin for the aspenup `aspen` CLI. Skills and two read-
   `scripts/pin-xplatform.mjs` from a release branch) is the release every skill is verified
   against: CLI, metadata, App API, Rust toolchain, SDK crate and npm packages. Check a claim
   against that ref's source (`git show origin/release/<x.y.z>:<path>`), not `main`. Never
-  hand-edit the pin; re-pin, then re-verify the skills.
+  hand-edit the pin; re-pin, then re-verify the skills. `main` follows the newest release; each
+  release shipped keeps a `release/<x.y.z>` branch (the release workflow moves it), and a fix for
+  an older release goes on that branch, never through `main`.
 - **Bump the version in both manifests** on every shipped change.
 
 ## Verify before "done"

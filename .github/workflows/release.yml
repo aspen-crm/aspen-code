@@ -1,6 +1,8 @@
 name: release
-# Attaches aspen-code.zip (the plugin folder at the tagged commit) to a release. The no-git
-# marketplace, setup/marketplace.json, installs it from releases/latest/download/aspen-code.zip.
+# Attaches aspen-code.zip (the plugin folder at the tagged commit) to a release, which the no-git
+# marketplace (setup/marketplace.json, naming that tag) installs from. Then moves the
+# `release/<x.y.z>` branch for the x-platform release the tag is pinned to, so instances on that
+# release can follow it, and keeps GitHub's Latest on main's newest release.
 on:
   release:
     types: [published]
@@ -23,3 +25,15 @@ jobs:
           fetch-depth: 0
       - run: git archive --format=zip --prefix=aspen-code/ -o aspen-code.zip "$TAG:plugins/aspen-code"
       - run: gh release upload "$TAG" aspen-code.zip --clobber
+      # Fast-forward only: a tag that is not ahead of the branch fails here instead of rewinding it.
+      - name: Move release/<pinned x-platform release> to the tag
+        run: |
+          rel=$(git show "$TAG:plugins/aspen-code/xplatform.json" | jq -r .release)
+          git push origin "$(git rev-parse "$TAG^{commit}"):refs/heads/release/$rel"
+      # A fix published from an older release's branch must not become Latest.
+      - name: Keep Latest on main
+        run: |
+          git merge-base --is-ancestor "$TAG" origin/main && exit 0
+          for t in $(gh release list --limit 50 --exclude-drafts --exclude-pre-releases --json tagName -q '.[].tagName'); do
+            if git merge-base --is-ancestor "$t" origin/main; then gh release edit "$t" --latest; exit 0; fi
+          done
