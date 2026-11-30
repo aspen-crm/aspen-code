@@ -37,8 +37,12 @@ compile or deploy correctly until it is resolved (`diagnose`).
 | 4b | A page or layout section in `typescript/` | `custom-ui` |
 | 5 | Compile, deploy through the check-in chain, prove it with a record round-trip | `build-and-deploy` |
 | — | A compile, check-in, or the instance behaves unexpectedly | `diagnose` |
-| — | Records (and the objects and fields they need) from another Aspen instance | `instance-migration` |
-| — | Records from a Salesforce org or a Salesforce export (CSVs) | `salesforce-migration` |
+| — | Records (and the objects and fields they need) from another Aspen instance | `instance-migration` (plugin `aspen-instance-migration`) |
+| — | Records from a Salesforce org or a Salesforce export (CSVs) | `salesforce-migration` (plugin `aspen-salesforce-migration`) |
+
+The two migration skills ship as their own plugins. One missing from your skills is not
+installed: tell the user, and offer to install it — `claude plugin install <plugin>@aspen-code`
+(Codex: `codex plugin add <plugin>@aspen-code`), then a new session.
 
 Steps 1 and 2 come before the first file, while they are cheap: metadata can't be deleted yet.
 Skip them when the tier is settled — a label, one picklist item, fixing what you authored last

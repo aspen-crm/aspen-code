@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Pin the plugin to one x-platform release: read the versions every surface the skills teach
 // (CLI, metadata, App API, Rust toolchain, server SDK crate, UI SDK packages) from an x-platform
-// checkout at a ref, and write them to plugins/aspen-code/xplatform.json.
+// checkout at a ref, and write them to plugins/aspen-code/xplatform.json, then copy it to every
+// other plugin (scripts/sync-shared.mjs).
 //
 //   node scripts/pin-xplatform.mjs <x-platform checkout> <ref>           # write the pin
 //   node scripts/pin-xplatform.mjs <x-platform checkout> <ref> --check   # exit 1 if it drifted
@@ -13,6 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { sync } from './sync-shared.mjs'
 
 export const PIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'aspen-code', 'xplatform.json')
 
@@ -74,5 +76,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1)
   }
   writeFileSync(PIN, text)
+  sync()
   console.log(text)
 }

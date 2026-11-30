@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Read a Salesforce org, map one or more of its objects onto this Aspen instance's data model,
-// report the gaps, and write the extract that instance-migration's migrate.mjs loads.
+// report the gaps, and write the extract that migrate.mjs (beside this file) loads.
 //
 //   node sfmigrate.mjs init <workspace> --from-export <dir> | --org <alias|username>
 //   node sfmigrate.mjs plan <workspace> --objects Account,Contact   describe both sides, probe, draft
@@ -15,7 +15,8 @@
 // and one CSV per object) and Salesforce is not reached at all: describe,
 // probe and extract read the files, so a filtered or date-shifted export loads exactly as it is.
 //
-// Then the Aspen side is migrate.mjs in the instance-migration skill, unchanged:
+// Then the Aspen side is migrate.mjs beside this file, the instance-migration loader unchanged
+// (a copy: scripts/sync-shared.mjs in the aspen-code repo):
 //   node migrate.mjs describe <workspace> --side target      (before draft)
 //   node migrate.mjs load <workspace>                        dry run
 //   node migrate.mjs load <workspace> --run --limit 20       pilot, then --run
@@ -33,9 +34,9 @@ import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { StringDecoder } from 'node:string_decoder'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { TARGET_RULES, preflightFindings, todos } from '../../instance-migration/scripts/migrate.mjs'
+import { TARGET_RULES, preflightFindings, todos } from './migrate.mjs'
 
-const MIGRATE = fileURLToPath(new URL('../../instance-migration/scripts/migrate.mjs', import.meta.url))
+const MIGRATE = fileURLToPath(new URL('./migrate.mjs', import.meta.url))
 
 const IGNORED = ['extract/', 'idmap/', 'errors/', 'schema/']
 // Salesforce owns these: they are not writable on insert, and Aspen stamps its own.
@@ -60,7 +61,7 @@ const HELP = `Map a Salesforce object onto this Aspen instance and build the ext
   node sfmigrate.mjs extract <workspace> [--limit N] [--mode bulk|rest]
 
 preflight takes each test row's values from the source (schema/sample.json), then hands the write
-to migrate.mjs. The Aspen side stays with the instance-migration skill's migrate.mjs: load, pilot,
+to migrate.mjs. The Aspen side stays with migrate.mjs beside this script: load, pilot,
 verify and signout. The first Aspen command opens the browser to sign in; later ones reuse that sign-in.
 
 Salesforce is reached through the \`sf\` CLI only, and not at all for an export. Nothing is written
@@ -223,7 +224,7 @@ function profile (rows, S, names, into = { records: 0, fields: {} }) {
   return into
 }
 
-// The Aspen half of plan: the instance-migration skill's describe, on the kept sign-in or a new one.
+// The Aspen half of plan: migrate.mjs's describe, on the kept sign-in or a new one.
 function describeTarget (ws) {
   say('== target: the Aspen instance')
   const r = spawnSync(process.execPath, [MIGRATE, 'describe', ws.dir, '--side', 'target'], { stdio: 'inherit', cwd: ws.root })
@@ -284,7 +285,7 @@ const schema = (ws, side) => {
   if (!existsSync(file)) {
     throw new Stop(side === 'source'
       ? 'no schema/source.json yet; run `sfmigrate describe <workspace> --objects ...`'
-      : "no schema/target.json yet; run the instance-migration skill's `migrate.mjs describe <workspace> --side target`")
+      : "no schema/target.json yet; run `migrate.mjs describe <workspace> --side target` (beside sfmigrate.mjs)")
   }
   return readJson(file)
 }
@@ -1281,7 +1282,7 @@ function main (argv) {
 
   if (cmd === 'draft') {
     const src = schema(ws, 'source'); const tgt = schema(ws, 'target'); const fill = fillRates(ws)
-    if (!tgt.picklistItems) throw new Stop("schema/target.json predates the length, range and picklist rules draft reads; run the instance-migration skill's `migrate.mjs describe <workspace> --side target` again")
+    if (!tgt.picklistItems) throw new Stop("schema/target.json predates the length, range and picklist rules draft reads; run `migrate.mjs describe <workspace> --side target` (beside sfmigrate.mjs) again")
     const names = opts.objects ? list(opts.objects) : Object.keys(src.objects)
     const have = new Set(m.objects.map((o) => o.source))
     const migrating = new Set([...have, ...names])
@@ -1394,7 +1395,7 @@ function main (argv) {
     writeJson(ws.path('extract', 'match', `${key}.json`), map)
     say(`${key}: ${Object.keys(map).length} ${e.sfMatch.object} records to match by ${e.sfMatch.field}`)
   }
-  say("next: the instance-migration skill's `migrate.mjs load <workspace>` (dry run; writes nothing)")
+  say('next: `migrate.mjs load <workspace>` beside sfmigrate.mjs (dry run; writes nothing)')
   return 0
 }
 

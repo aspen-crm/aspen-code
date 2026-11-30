@@ -1,7 +1,7 @@
 # mapping.json, for a Salesforce source
 
-The file is the one `instance-migration`'s `migrate.mjs` loads, so its
-[mapping format](../instance-migration/mapping-format.md) applies in full. This page is the
+The file is the one `scripts/migrate.mjs` (the `instance-migration` loader) loads, so its
+[mapping format](aspen-mapping-format.md) applies in full. This page is the
 delta: what `source` means, the two Salesforce-only keys, and what `draft` puts where.
 
 `load` refuses to run while any `todo` is left.

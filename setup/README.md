@@ -34,6 +34,9 @@ the instance's address in the browser up to the instance name. Ask once, early â
 | Claude Code | `claude plugin marketplace add https://raw.githubusercontent.com/aspen-crm/aspen-code/main/setup/marketplace.json` then `claude plugin install aspen-code@aspen-code` |
 | Codex | `codex plugin marketplace add aspen-crm/aspen-code` then `codex plugin add aspen-code@aspen-code` |
 
+Moving records in from another Aspen instance or from Salesforce? Install
+`aspen-instance-migration@aspen-code` or `aspen-salesforce-migration@aspen-code` the same way.
+
 On an instance whose x-platform release is older than the plugin's (the session-start note says
 so once the CLI is in), use `release/<x.y.z>` in place of `main` in the Claude Code URL, and
 `aspen-crm/aspen-code@release/<x.y.z>` for Codex.
