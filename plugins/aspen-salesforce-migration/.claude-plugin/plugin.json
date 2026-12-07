@@ -1,0 +1,21 @@
+{
+  "name": "aspen-salesforce-migration",
+  "displayName": "Aspen Salesforce Migration",
+  "description": "Move records from a Salesforce org or export into an Aspen instance: map each object onto the instance's data model, report the gaps, preflight, extract and load through the REST API, and verify.",
+  "version": "26.4.2-build.2",
+  "author": {
+    "name": "Aspen CRM"
+  },
+  "repository": "https://github.com/aspen-crm/aspen-code",
+  "license": "Apache-2.0",
+  "keywords": [
+    "aspen",
+    "veeva",
+    "crm",
+    "migration",
+    "salesforce"
+  ],
+  "dependencies": [
+    "aspen-code"
+  ]
+}

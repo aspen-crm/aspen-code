@@ -1,0 +1,21 @@
+{
+  "name": "aspen-instance-migration",
+  "displayName": "Aspen Instance Migration",
+  "description": "Copy records from one Aspen instance to another: map objects, fields and picklist values with the user, preflight, dry run, pilot, bulk load through the REST API, and verify.",
+  "version": "26.4.2-build.2",
+  "author": {
+    "name": "Aspen CRM"
+  },
+  "repository": "https://github.com/aspen-crm/aspen-code",
+  "license": "Apache-2.0",
+  "keywords": [
+    "aspen",
+    "veeva",
+    "crm",
+    "migration",
+    "data"
+  ],
+  "dependencies": [
+    "aspen-code"
+  ]
+}
