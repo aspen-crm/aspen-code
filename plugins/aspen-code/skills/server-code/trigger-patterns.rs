@@ -258,7 +258,7 @@ impl target_team_default_c for Entrypoints {
 }
 
 // ── 3. before_update + after_update: a transition stamps the record, then creates a task ──
-// When status_p becomes closed_won_p and no brief exists yet: before_update reads the stored
+// When stage_p becomes closed_won_p and no brief exists yet: before_update reads the stored
 // row to see the transition and stamps brief_status_c; after_update creates the task, skipping
 // opportunities that already have one. Pattern 8 is the general shape.
 
@@ -266,7 +266,7 @@ impl opp_won_brief_c for Entrypoints {
     fn before_update(context: &BeforeUpdateContext) -> error::Result<()> {
         let mut won: Vec<Uuid> = Vec::new();
         for record in context.batch().iter() {
-            if picklist_of(record.get("status_p")?).as_deref() != Some("closed_won_p") {
+            if picklist_of(record.get("stage_p")?).as_deref() != Some("closed_won_p") {
                 continue;
             }
             if let Some(id) = id_of(record.get("id_p")?) {
@@ -281,7 +281,7 @@ impl opp_won_brief_c for Entrypoints {
         let mut transitions: HashSet<Uuid> = HashSet::new();
         for chunk in won.chunks(100) {
             let q = context.services().query()
-                .query(format!("SELECT id_p, status_p, brief_status_c FROM opportunity_p WHERE id_p IN ({}) LIMIT 100", id_list(chunk)))
+                .query(format!("SELECT id_p, stage_p, brief_status_c FROM opportunity_p WHERE id_p IN ({}) LIMIT 100", id_list(chunk)))
                 .build()?;
             let rows = context.services().query().execute(q)?;
             for row in rows.iter_rows() {
@@ -310,7 +310,7 @@ impl opp_won_brief_c for Entrypoints {
     fn after_update(context: &AfterUpdateContext) -> error::Result<()> {
         let mut won: Vec<Uuid> = Vec::new();
         for record in context.batch().iter() {
-            if picklist_of(record.get("status_p")?).as_deref() != Some("closed_won_p") {
+            if picklist_of(record.get("stage_p")?).as_deref() != Some("closed_won_p") {
                 continue;
             }
             if let Some(id) = id_of(record.get("id_p")?) {
@@ -389,21 +389,21 @@ fn motion_sync(
     let mut org_ids: HashSet<Uuid> = HashSet::new();
 
     for record in records {
-        let mut status = picklist_of(record.get("status_p")?);
+        let mut stage = picklist_of(record.get("stage_p")?);
         let mut org = id_of(record.get("org_c")?);
-        if status.is_none() || org.is_none() {
+        if stage.is_none() || org.is_none() {
             if let Some(opp_id) = id_of(record.get("id_p")?) {
                 let q = services.query()
-                    .query(format!("SELECT status_p, org_c FROM opportunity_p WHERE id_p = '{opp_id}' LIMIT 1"))
+                    .query(format!("SELECT stage_p, org_c FROM opportunity_p WHERE id_p = '{opp_id}' LIMIT 1"))
                     .build()?;
                 let rows = services.query().execute(q)?;
                 if let Some(row) = rows.iter_rows().next() {
-                    status = status.or_else(|| cell_picklist(row, 0));
+                    stage = stage.or_else(|| cell_picklist(row, 0));
                     org = org.or_else(|| cell_id(row, 1));
                 }
             }
         }
-        if status.as_deref() == Some("closed_lost_p") {
+        if stage.as_deref() == Some("closed_lost_p") {
             continue;
         }
         if let Some(org_id) = org {
@@ -576,12 +576,15 @@ impl champion_guard_c for Entrypoints {
 
 // ── 7. before_insert + before_update: reject the bad rows, commit the rest ────
 // Two rules on closing an opportunity, one with a field error and one with a record error. An
-// update that sends only status_p or only amount_p is judged against the stored row.
+// update that sends only stage_p or only amount_p is judged against the stored row.
 
-/// The stored status and amount of an opportunity being updated.
+/// The opportunity stages that close a deal.
+const CLOSED_STAGES: [&str; 3] = ["closed_won_p", "closed_lost_p", "closed_ignore_p"];
+
+/// The stored stage and amount of an opportunity being updated.
 #[derive(Default)]
 struct StoredClose {
-    status: Option<String>,
+    stage: Option<String>,
     amount: Option<Decimal>,
 }
 
@@ -603,12 +606,12 @@ impl opp_close_rules_c for Entrypoints {
         let mut stored: HashMap<Uuid, StoredClose> = HashMap::new();
         for chunk in ids.chunks(100) {
             let q = context.services().query()
-                .query(format!("SELECT id_p, status_p, amount_p FROM opportunity_p WHERE id_p IN ({}) LIMIT 100", id_list(chunk)))
+                .query(format!("SELECT id_p, stage_p, amount_p FROM opportunity_p WHERE id_p IN ({}) LIMIT 100", id_list(chunk)))
                 .build()?;
             let rows = context.services().query().execute(q)?;
             for row in rows.iter_rows() {
                 if let Some(id) = cell_id(row, 0) {
-                    let close = StoredClose { status: cell_picklist(row, 1), amount: cell_currency(row, 2) };
+                    let close = StoredClose { stage: cell_picklist(row, 1), amount: cell_currency(row, 2) };
                     stored.insert(id, close);
                 }
             }
@@ -618,7 +621,7 @@ impl opp_close_rules_c for Entrypoints {
 }
 
 fn sends_close_input(record: &MutableObjectRecord) -> error::Result<bool> {
-    Ok(!matches!(record.get("status_p")?, FieldState::Absent)
+    Ok(!matches!(record.get("stage_p")?, FieldState::Absent)
         || !matches!(record.get("amount_p")?, FieldState::Absent))
 }
 
@@ -635,8 +638,8 @@ fn check_close_rules(
         let before = id_of(record.get("id_p")?)
             .and_then(|id| stored.get(&id))
             .unwrap_or(&nothing_stored);
-        let status = match record.get("status_p")? {
-            FieldState::Absent => before.status.clone(),
+        let stage = match record.get("stage_p")? {
+            FieldState::Absent => before.stage.clone(),
             sent => picklist_of(sent),
         };
         let amount = match record.get("amount_p")? {
@@ -644,8 +647,8 @@ fn check_close_rules(
             sent => currency_of(sent),
         };
 
-        let was_closed = before.status.as_deref().is_some_and(|s| s != "open_p");
-        if was_closed && status.as_deref() == Some("open_p") {
+        let was_closed = before.stage.as_deref().is_some_and(|s| CLOSED_STAGES.contains(&s));
+        if was_closed && stage.as_deref().is_none_or(|s| !CLOSED_STAGES.contains(&s)) {
             // No one field is at fault: a record error, in the form's banner.
             record.add_record_error(RecordError::new(
                 "reopen_closed",
@@ -653,7 +656,7 @@ fn check_close_rules(
             ));
             continue;
         }
-        if status.as_deref() == Some("closed_won_p") && amount.is_none() {
+        if stage.as_deref() == Some("closed_won_p") && amount.is_none() {
             // The field the user has to fix: a field error, under amount_p.
             record.add_field_error(FieldError::new(
                 "amount_p",

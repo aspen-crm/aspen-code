@@ -48,7 +48,6 @@ Paths are under `<sample>/metadata/custom/` unless they start with `rust/`.
 | A list view on a custom object; a custom list view on a platform object | `object_p/list_view_p/<object>.list_view_c.json`; `medtech` `object_p/list_view_p/case_p.service_lv_c.json` |
 | A tab, and the tab-collection overlay that places it | `object_p/tab_p/<object>.tab_c.json`, the overlay in `tab_collection_p/` |
 | A global picklist; an object picklist; items added to a platform picklist | `picklist_p/`; `object_p/picklist_p/`; `object_p/picklist_p/case_p.type_p.json` |
-| A picklist filter narrowing a platform picklist | `medtech` `picklist_p/picklist_filter_p/product_p.type_filter_c.json` |
 | A before-trigger that rejects a save with a field error | `medtech` `rust/src/lib.rs` (a deal in committee review needs its committee date); `vc` (a passed deal needs its reason) |
 | A before-trigger that derives a stored value unless the caller set it | `startup` (ARR from contract value and term); `vc` (ownership from check size and post-money) |
 | A before + after pair that writes other records once a save commits | `startup` (a closed renewal rolls its subscription forward or churns it); `vc` (a won deal books a position) |

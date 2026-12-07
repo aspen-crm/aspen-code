@@ -52,7 +52,7 @@ Extensibility is the object's `extensibility` (`full` when absent);
 | `account_address_p` | Account Address | full |
 | `account_p` | Account | full |
 | `activity_p` | Activity | limited |
-| `attachment_p` | Attachment | locked |
+| `attachment_p` | Attachment | limited |
 | `authentication_profile_p` | Authentication Profile | locked |
 | `bundle_item_p` | Bundle Item | full |
 | `campaign_member_p` | Campaign Contact | full |
@@ -61,14 +61,14 @@ Extensibility is the object's `extensibility` (`full` when absent);
 | `close_period_p` | Close Period | full |
 | `contact_address_p` | Contact Address | full |
 | `contact_channel_p` | Contact Channels | locked |
-| `contact_owner_p` | Contact Owners | full |
+| `contact_owner_p` | Contact Owners | limited |
 | `contact_p` | Contact | full |
 | `contact_rel_p` | Contact Relationship | locked |
 | `contact_role_p` | Contact Role | full |
 | `currency_p` | Currency | full |
 | `email_p` | Email | limited |
 | `exchange_rate_p` | Exchange Rate | locked |
-| `file_p` | File | locked |
+| `file_p` | File | limited |
 | `join_request_p` | Join Request | locked |
 | `lead_p` | Lead | full |
 | `meeting_p` | Meeting | limited |
@@ -88,7 +88,7 @@ Extensibility is the object's `extensibility` (`full` when absent);
 | `tax_rate_p` | Tax Rate | full |
 | `team_p` | Team Member | full |
 | `team_role_p` | Team Role | full |
-| `user_p` | User | locked |
+| `user_p` | User | limited |
 
 ## Before adding a field to one
 

@@ -35,11 +35,11 @@ a live instance*.
 
 Every custom (`_c`) object, and these platform objects:
 
-`account_p`, `account_address_p`, `activity_p`, `bundle_item_p`, `case_p`, `close_period_p`,
-`contact_p`, `contact_address_p`, `contact_channel_p`, `contact_owner_p`, `contact_role_p`,
-`email_p`, `lead_p`, `meeting_p`, `opportunity_p`, `pricebook_p`, `product_p`,
-`product_category_p`, `product_category_item_p`, `program_p`, `task_p`, `tax_rate_p`, `team_p`,
-`team_role_p`.
+`account_p`, `account_address_p`, `activity_p`, `bundle_item_p`, `campaign_p`, `campaign_member_p`,
+`case_p`, `close_period_p`, `contact_p`, `contact_address_p`, `contact_role_p`, `lead_p`,
+`opportunity_p`, `opportunity_line_p`, `opportunity_pricebook_p`, `pricebook_p`,
+`pricebook_entry_p`, `product_p`, `product_category_p`, `product_category_item_p`, `program_p`,
+`quote_p`, `quote_line_p`, `task_p`, `tax_rate_p`, `team_p`, `team_role_p`.
 
 A trigger on any other `_p` object (`user_p`, `note_p`) compiles, deploys and never fires, and so
 does one whose `object` is misspelled: nothing checks it against metadata. `entrypoints!` does
