@@ -1,0 +1,32 @@
+{
+  "name": "aspen-instance-migration",
+  "version": "26.4.2-build.2",
+  "author": {
+    "name": "Aspen CRM"
+  },
+  "repository": "https://github.com/aspen-crm/aspen-code",
+  "license": "Apache-2.0",
+  "keywords": [
+    "aspen",
+    "veeva",
+    "crm",
+    "migration",
+    "data"
+  ],
+  "description": "Copy records from one Aspen instance to another: map objects, fields and picklist values with the user, preflight, dry run, pilot, bulk load through the REST API, and verify.",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Aspen Instance Migration",
+    "shortDescription": "Copy records from one Aspen instance to another.",
+    "longDescription": "Copy records from one Aspen instance to another: map objects, fields and picklist values with the user, preflight, dry run, pilot, bulk load through the REST API, and verify.",
+    "developerName": "Aspen CRM",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Migrate records from another Aspen instance into this one"
+    ]
+  }
+}
