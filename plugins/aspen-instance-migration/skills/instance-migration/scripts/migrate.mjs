@@ -516,8 +516,9 @@ export const TARGET_RULES = {
     distinct: [['mobile_phone_p', 'office_phone_p'], ['mobile_phone_p', 'home_phone_p'], ['office_phone_p', 'home_phone_p'], ['work_email_p', 'personal_email_p']],
     // LinkedIn URLs are normalized on write; anything the platform cannot correct is refused.
     normalize: { linkedin_profile_p: 'linkedin' },
-    // A new contact's owner is the caller.
-    setOnInsert: { owner_p: 'Aspen makes the person loading a contact its owner, whatever the row says; reassigning it is a separate update' }
+    // A contact written alone takes the caller as its owner; a batch keeps the owner it is sent with.
+    // Without an owner, a private contact can't be edited by anyone.
+    notes: { owner_p: 'A batch keeps this owner; a contact written alone (a batch of one) takes the person loading it as its owner instead' }
   }
 }
 
@@ -656,11 +657,14 @@ function convert (row, o, TO, lists, { resolve, extracted, refs, deferred, targe
   // "distinctFrom": blank this field when it holds the same value as the named one(s).
   for (const e of o.fields) {
     if (e.drop || !e.distinctFrom || values[e.target] == null) continue
-    const other = [].concat(e.distinctFrom).find((x) => values[x] === values[e.target])
+    const fold = (v) => TO.fields[e.target]?.subtype === 'email' ? String(v).toLowerCase() : v
+    const other = [].concat(e.distinctFrom).find((x) => values[x] != null && fold(values[x]) === fold(values[e.target]))
     if (other) { values[e.target] = null; changed.push({ field: e.target, kind: `blank: same as ${other}` }) }
   }
   for (const [a, b] of TARGET_RULES[o.target]?.distinct ?? []) {
-    if (values[a] != null && values[a] === values[b]) err(b, `must differ from ${a}`, 'the CRM trigger refuses the same value in both')
+    // Emails are compared without case: two that differ only in capitals collide on the instance.
+    const same = (x, y) => TO.fields[a]?.subtype === 'email' ? String(x).toLowerCase() === String(y).toLowerCase() : x === y
+    if (values[a] != null && values[b] != null && same(values[a], values[b])) err(b, `must differ from ${a}`, 'the CRM trigger refuses the same value in both')
   }
   for (const e of o.fields) {
     // A row waiting on its polyid's record is written later; its companion is not blank yet.

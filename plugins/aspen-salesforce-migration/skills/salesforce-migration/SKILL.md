@@ -138,7 +138,7 @@ deleted yet. Only a field that **matched a target field and still does not fit**
 | A phone or URL field | `"normalize": "phone"` (E.164 where the number says its country) or `"url"` (https:// added, cut or blank when too long); `"linkedin"` for `linkedin_profile_p`, in Aspen's own form. What can't be converted is left blank and counted by the dry run. |
 | Text longer than the target allows | `"truncate": true`, with the longest value in the note. |
 | Contact phones and emails | `"distinctFrom"`: office or home blank when it equals mobile, personal email when it equals work. The CRM refuses the same value in both. |
-| Contact `OwnerId` | Dropped: Aspen makes the person loading a contact its owner, whatever the row says. |
+| Contact `OwnerId` | `owner_p`, matched by email. A batch keeps it; a contact written alone (a batch of one) takes the person loading it as its owner. |
 | A combobox (`Subject`) onto a text field | Mapped as it is: it is free text with suggestions. |
 | Billing, shipping, mailing and other address fields | A gap: Aspen keeps addresses as `account_address_p`/`contact_address_p` records. Migrate them from a second workspace once the parent has loaded. |
 | An object Aspen derives (`contact_owner_p`, `contact_channel_p`, `contact_merge_p`, `miner_*`) | A todo: don't load it. |

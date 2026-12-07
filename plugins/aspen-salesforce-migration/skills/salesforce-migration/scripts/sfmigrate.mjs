@@ -418,7 +418,22 @@ const SYNONYMS = {
   title: ['job_title'],
   amount: ['value'],
   web_site: ['website'],
-  photo_url: ['photo', 'image']
+  photo_url: ['photo', 'image'],
+  status: ['stage'], // lead_p has stage_p, not status_p
+  forecast_category_name: ['forecast_category'],
+  campaign_id: ['campaign'],
+  closed_date: ['closed_at'], // case_p.closed_at_p
+  first_responded_date: ['first_responded_at'],
+  product2_id: ['product'],
+  pricebook2_id: ['pricebook'],
+  pricebook_entry_id: ['pbe'],
+  opportunity_id: ['opportunity'],
+  quote_id: ['quote'],
+  unit_price: ['price'], // pricebook_entry_p.price_p
+  total_price: ['line_total'],
+  tax: ['tax_amount'],
+  subtotal: ['subtotal_amount'],
+  expiration_date: ['valid_to']
 }
 
 // Salesforce junctions Aspen models as one polymorphic object. contact_role_p "associates a
@@ -480,17 +495,24 @@ const PARTICIPANTS = {
 
 // Salesforce objects whose Aspen counterpart has another name, each checked against the target's
 // description: meeting_p "a scheduled or logged meeting", product_p "sellable product in the
-// product catalog", close_period_p "a named, dated period in the company calendar", team_p "an
+// product catalog", pricebook_p "a price catalog", opportunity_line_p and quote_line_p "products
+// associated with this opportunity/quote", close_period_p "a named, dated period in the company calendar", team_p "an
 // employee, contractor, or partner", email_p "customer emails".
-const OBJECT_SYNONYMS = { Event: 'meeting', Product2: 'product', Period: 'close_period', User: 'team', EmailMessage: 'email' }
+const OBJECT_SYNONYMS = { Event: 'meeting', Product2: 'product', Period: 'close_period', User: 'team', EmailMessage: 'email', Pricebook2: 'pricebook', OpportunityLineItem: 'opportunity_line', QuoteLineItem: 'quote_line' }
 
 // What a user must hear before an object loads, keyed by the Salesforce object.
 const OBJECT_NOTES = {
-  Lead: 'lead_p is "a potential future deal in an early stage", linked to an account or contact, not an unqualified person. Its trigger fills account_p and contact_p from email_p/phone_p and creates a contact for each lead it cannot match: migrate Contact and Account first, so leads match the contacts you loaded instead of creating new ones.',
+  Lead: 'lead_p is "a potential future deal in an early stage", linked to an account or contact, not an unqualified person. Its trigger fills account_p and contact_p from email_p/phone_p and creates a contact for each lead it cannot match: migrate Contact and Account first, so leads match the contacts you loaded instead of creating new ones, and map FirstName and LastName so a contact it does create has a name.',
   User: 'team_p is "an employee, contractor, or partner of the company". Owners are matched to team members by email without migrating User; migrate it only to create team members who are not on Aspen yet.',
   EmailMessage: "email_p holds \"customer emails captured from external email system automatically\": Aspen's email sync may already bring these in. Ask whether it is on before loading, or the two copies will both stay.",
   Event: "meeting_p is \"synced from the user's calendar or entered manually\": calendar sync may already bring these in. This is each meeting's own row, naming its organizer; its contacts are EventRelation rows, so migrate EventRelation too.",
-  Task: "This is each task's own row, naming its owner; its contacts are TaskRelation rows, so migrate TaskRelation too.",
+  Task: 'A task sent with a completion time (CompletedDateTime, when_p) loads as complete, whatever its status.',
+  Opportunity: 'Aspen refuses to close a deal as lost without lost_reason_p, and Salesforce has no standard loss reason: map a field to it or set a value, or every closed-lost deal fails.',
+  Case: 'Aspen does not set is_closed_p or closed_at_p from the status: map IsClosed and ClosedDate, or closed cases load as open.',
+  OpportunityLineItem: 'Aspen does not compute line totals: load TotalPrice (line_total_p) and the prices as data.',
+  Quote: 'Aspen does not compute quote totals: load the subtotal, tax and amount as data.',
+  QuoteLineItem: 'Aspen does not compute line totals: load TotalPrice (line_total_p) and the prices as data.',
+  CampaignMember: 'A member names a contact (ContactId), or an email or phone Aspen matches to one. LeadId has no target: a lead member carries only its email, phone and name.',
   Period: 'close_period_p is "a named, dated period in the company calendar". Aspen generates the quarters and months only for a year that starts in January: for any other year, migrate the quarters and months too.'
 }
 
@@ -632,7 +654,7 @@ function draftObject (ws, name, src, tgt, migrating, fill) {
   const flat = T && !nested && Object.hasOwn(PARTICIPANTS, name) && bare(target) === PARTICIPANTS[name].target ? PARTICIPANTS[name] : null
   const where = junction?.where ?? part?.where
   if (where) entry.where = where
-  const note = junction?.note ?? part?.note ?? (Object.hasOwn(OBJECT_NOTES, name) && !(T && !nested && ACTIVITY_ROOTS[name]) ? OBJECT_NOTES[name] : null)
+  const note = junction?.note ?? part?.note ?? (Object.hasOwn(OBJECT_NOTES, name) ? OBJECT_NOTES[name] : null)
   if (note) entry.note = note
   if (flat) entry.todo = `${target} has no parent field, so it holds one person per ${flat.activity} (who_p, from ${flat.activity}.WhoId) and no child rows. Don't load ${name}: drop it from this migration; contacts beyond each ${flat.activity}'s WhoId are not carried`
   if (junction) {
@@ -877,13 +899,9 @@ function draftObject (ws, name, src, tgt, migrating, fill) {
 
   // What the CRM triggers enforce that the describe does not declare (migrate.mjs TARGET_RULES).
   const rules = T ? TARGET_RULES[target] ?? {} : {}
-  for (const [tname, why] of Object.entries(rules.setOnInsert ?? {})) {
-    const at = fields.findIndex((x) => x.target === tname && !x.drop)
-    if (at < 0) continue
-    fields[at] = { from: fields[at].from, drop: true, note: why }
-    for (const x of fields) if (x.objectOf === tname) Object.assign(x, { drop: true, note: why })
+  for (const [tname, why] of Object.entries(rules.notes ?? {})) {
     const row = rows.find((r) => r.target === tname)
-    if (row) Object.assign(row, { decision: 'drop', confidence: 'GAP', gap: 'set by Aspen', note: why })
+    if (row) row.note = `${row.note ? `${row.note}; ` : ''}${why}`
   }
   for (const [a, b] of rules.distinct ?? []) {
     const e = fields.find((x) => x.target === b && !x.drop)

@@ -268,7 +268,7 @@ test("a task with no parent field names its one contact in who_p; TaskRelation h
   assert.deepEqual(to(task, 'owner_p'), { target: 'owner_p', from: 'OwnerId', lookup: USER_MATCH, sfMatch: BY_EMAIL, missing: 'null' })
   assert.deepEqual(to(task, 'what_p'), { target: 'what_p', from: 'WhatId', lookup: ['Account', 'Opportunity'], missing: 'null' })
   assert.deepEqual(to(task, 'whaton_p'), { target: 'whaton_p', objectOf: 'what_p' })
-  assert.equal(task.note, undefined)
+  assert.match(task.note, /completion time/)
   assert.match(entry('TaskRelation').todo, /no parent field.*Don't load TaskRelation/)
 })
 
@@ -386,8 +386,8 @@ test('an export on disk is the whole source: plan reads its describe and CSVs, a
   assert.equal(to(contact, 'office_phone_p').normalize, 'phone')
   assert.equal(to(contact, 'office_phone_p').distinctFrom, 'mobile_phone_p')
   assert.equal(to(contact, 'linkedin_profile_p').normalize, 'linkedin')
-  assert.equal(from(contact, 'OwnerId').drop, true, "Aspen makes the loader a new contact's owner")
-  assert.match(from(contact, 'OwnerId').note, /person loading/)
+  assert.equal(to(contact, 'owner_p').from, 'OwnerId', 'a batch keeps the owner it is sent with')
+  assert.equal(to(contact, 'owner_p').from, 'OwnerId')
   // A parent outside the export is blank, not a failure; a task has no child rows.
   assert.deepEqual(to(entry('Account'), 'parent_account_p'), { target: 'parent_account_p', from: 'ParentId', lookup: 'Account', missing: 'null' })
   assert.match(entry('TaskRelation').todo, /no parent field/)
