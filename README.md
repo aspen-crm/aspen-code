@@ -6,32 +6,34 @@ The Claude Code and Codex plugin for building on an Aspen instance with the **as
 It covers authoring: the model, the code, and deploying them.
 
 Each Aspen release has its own build of the plugin: the version is the release it is verified
-against, then the build (`<release>-build.<N>`). `main` carries the current release; an instance
-on an older release installs from that release's branch ([Install](#install)).
+against, then the build (`<release>-build.<N>`). Each release has its own branch, and an instance
+serves the marketplace that installs from its own, so the plugin follows the instance from release
+to release ([Install](#install)).
 
 ## Setting up
 
 Start `claude` (or `codex`) in the folder where your Aspen project should live, e.g. `~/Aspen`,
-and paste this:
+and paste the prompt that the **Customize with AI** task on your instance's home page copies. It
+reads:
 
 ```text
-Run `curl -fsSL https://raw.githubusercontent.com/aspen-crm/aspen-code/main/setup/README.md` (use curl.exe on Windows), read the whole document, and follow its setup steps. Ask me for my Aspen instance URL when you need it.
+Download `<instance URL>/api/v24.3/downloads/aspen-code/setup` and its SHA-256 checksum from `<instance URL>/api/v24.3/downloads/aspen-code/setup/sha256` with `curl -fsSL` (use curl.exe on Windows). If the guide's SHA-256 does not match the checksum, stop and tell me. Otherwise read the whole guide and follow its setup steps. My Aspen instance URL is <instance URL>.
 ```
 
-It installs the plugin and the Aspen CLI, hands you the login, creates the instance directory
-and its dependencies, and gives you the first prompt. [setup/README.md](setup/README.md) is the
-document it follows; a person can work it too.
+It installs the plugin for the instance's release and the Aspen CLI, hands you the login, creates
+the instance directory and its dependencies, and gives you the first prompt. The instance serves
+[setup/README.md](setup/README.md) for its release from the same place as the CLI; a person can
+work it too.
 
 ## What it does
 
 1. **Gets the machine ready.** A session-start check (offline, silent outside an instance folder
    and the folder directly above one) notices when the CLI is missing, not logged in, or logged in
    to a different instance than the directory, and prompts the model to walk the user through it.
-2. **Installs the CLI** with the user's consent, from the instance's own environment,
-   `<cdn>` = `https://static-assets.<app domain>` (e.g. an instance on `*.aspen-crm2.com` →
-   `https://static-assets.aspen-crm2.com`):
-   - macOS/Linux: `curl --proto '=https' --tlsv1.2 -LsSf <cdn>/tooling/latest/cli/installer.sh | sh`
-   - Windows: `& ([scriptblock]::Create((irm <cdn>/tooling/latest/cli/installer.ps1))) -Yes -NoModifyPath`
+2. **Installs the CLI** with the user's consent, from the instance, which redirects to its own
+   environment:
+   - macOS/Linux: `curl --proto '=https' --tlsv1.2 -LsSf <instance URL>/api/v24.3/downloads/cli/installer/shell | sh`
+   - Windows: `& ([scriptblock]::Create((irm <instance URL>/api/v24.3/downloads/cli/installer/powershell))) -Yes -NoModifyPath`
 3. **Signs in with OAuth.** The model runs `aspen login -i <instance URL>` with the CLI's own
    overrides for a harness driving the browser hand-off (`--agent no`, `ASPEN_INTERACTIVE=1`). A
    browser opens, the user approves, and the token goes to the OS keychain. The model never sees
@@ -88,16 +90,23 @@ folder just above an instance folder is told to move into it, and one inside it 
 
 | | Claude Code | Codex |
 |---|---|---|
-| Add the marketplace | `/plugin marketplace add aspen-crm/aspen-code` | `codex plugin marketplace add aspen-crm/aspen-code` |
-| Install | `/plugin install aspen-code@aspen-code` | `codex plugin add aspen-code@aspen-code` |
-| Update | `/plugin marketplace update aspen-code` | `codex plugin marketplace upgrade aspen-code` |
+| Add the marketplace | `claude plugin marketplace add <instance URL>/api/v24.3/downloads/aspen-code/marketplace` | `codex plugin marketplace add aspen-crm/aspen-code --ref release/<x.y.z>` |
+| Install | `claude plugin install aspen-code@aspen-code` | `codex plugin add aspen-code@aspen-code` |
+| Update | automatic, with `autoUpdate` on (below) | `codex plugin marketplace upgrade aspen-code` |
 
-**An instance on an older release** takes the plugin from that release's branch,
-`release/<x.y.z>` (the session-start note names it when the releases differ). Claude Code
-re-points the marketplace when it is added again: `claude plugin marketplace add
-aspen-crm/aspen-code@release/<x.y.z>`, then `claude plugin update aspen-code@aspen-code`. Codex
-needs it removed first: `codex plugin marketplace remove aspen-code`, `codex plugin marketplace
-add aspen-crm/aspen-code --ref release/<x.y.z>`, then `codex plugin add aspen-code@aspen-code`.
+**Claude Code follows the instance.** The marketplace the instance serves names the branch of its
+own release, `release/<x.y.z>`, so when the instance moves to another release the next marketplace
+update moves the plugin with it. Turn auto-update on for it: in `~/.claude/settings.json`, add
+`"autoUpdate": true` beside the `source` that `marketplace add` wrote under
+`extraKnownMarketplaces.aspen-code`. An instance folder made by `aspen init` declares the same
+marketplace with auto-update on in its `.claude/settings.json`, which takes precedence over the
+user's own settings. A marketplace added from GitHub has to be removed before the instance's can be
+added under the same name: `claude plugin marketplace remove aspen-code` (it uninstalls the
+plugin), then add and install as above.
+
+**Codex** has no URL marketplaces and no auto-update, so it installs from the release's branch
+(the setup guide each instance serves names it). When the instance serves another release, the
+session-start note has the model move the plugin to it.
 
 **Already have `aspen-code@aspen`?** That is an older copy of this plugin. Uninstall it first
 or you will have two sets of Aspen skills:

@@ -90,7 +90,8 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
   object type or picklist item retires with `"active": false`, file kept. An object, field,
   list-view column, layout section, section field or collection entry has no `active` ("unknown
   fields: active"): once deployed it stays. Leaving platform children out of an overlay doesn't
-  drop them, and reordering is fine.
+  drop them, and listing them in another order doesn't reorder them: the merged component keeps
+  the platform's order (a list view's columns too).
 - **An object is reachable only with a layout, a list view, and a tab placed in a tab
   collection.** After creating one, check all exist.
 - **A new object with a layout, list view or tab needs `"uses-layouts": true`.** It defaults to

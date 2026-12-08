@@ -13,8 +13,9 @@
 // In an instance directory the note also compares two releases, both read from disk: the one
 // this plugin's skills are verified against (`release.json`) and the one the directory's
 // instance last reported serving (aspenup's `version-check.json`: instance URL to pversion, no
-// secret). When they differ the skills may be wrong for that instance, and the CLI and installed
-// SDK are the authority.
+// secret). When they differ the skills may be wrong for that instance, so the note has the model
+// update the plugin to the instance's release; until then the CLI and installed SDK are the
+// authority.
 //
 // Missing CLI or missing login: say so, and route to `getting-started`. Logged in to a different
 // instance than the directory's: say so, because every `aspen move` would refuse. In an instance
@@ -36,12 +37,16 @@ import { nodeNote, versionBefore } from './node-range.mjs'
 
 const isWindows = process.platform === 'win32'
 
-// Each environment serves its installer and toolchains from `static-assets.<app domain>`, the app
-// domain being the instance host's last two labels. A launcher fetches only from the CDN it was
-// installed from, so the installer has to come from the instance's own environment.
-export function cdnUrl (instance                           ) {
+// Where the instance serves the CLI installers, which redirect to its own environment, and the
+// plugin marketplace for its release.
+export const downloadsUrl = (instance        , api        ) =>
+  `${instance.replace(/\/+$/, '')}/api/v${api}/downloads`
+
+// An instance from before the installer route serves it only from its environment's CDN:
+// `static-assets.` on the last two labels of its host.
+export function legacyCdnUrl (instance        ) {
   try {
-    const labels = new URL(instance ?? '').hostname.split('.')
+    const labels = new URL(instance).hostname.split('.')
     return labels.length >= 2 ? `https://static-assets.${labels.slice(-2).join('.')}` : null
   } catch { return null }
 }
@@ -57,9 +62,17 @@ export const loginCommand = (url        ) => isWindows
   : `ASPEN_INTERACTIVE=1 aspen login -i ${url} --agent no --credential-store keyring`
 
 // The Windows installer takes its switches only as a script block; `irm | iex` cannot pass them.
-export const installCommand = (cdn        , windows = isWindows) => windows
-  ? `& ([scriptblock]::Create((irm ${cdn}/tooling/latest/cli/installer.ps1))) -Yes -NoModifyPath`
-  : `curl --proto '=https' --tlsv1.2 -LsSf ${cdn}/tooling/latest/cli/installer.sh | sh -s -- -y --no-modify-path`
+const installer = (shell        , powershell        , windows         ) => windows
+  ? `& ([scriptblock]::Create((irm ${powershell}))) -Yes -NoModifyPath`
+  : `curl --proto '=https' --tlsv1.2 -LsSf ${shell} | sh -s -- -y --no-modify-path`
+
+export const installCommand = (instance        , api        , windows = isWindows) => {
+  const downloads = downloadsUrl(instance, api)
+  return installer(`${downloads}/cli/installer/shell`, `${downloads}/cli/installer/powershell`, windows)
+}
+
+export const legacyInstallCommand = (cdn        , windows = isWindows) =>
+  installer(`${cdn}/tooling/latest/cli/installer.sh`, `${cdn}/tooling/latest/cli/installer.ps1`, windows)
 
 const nonBlank = (v                    ) => (v && v.trim() ? v : null)
 const isFile = (p        ) => { try { return statSync(p).isFile() } catch { return false } }
@@ -116,6 +129,7 @@ export function safeInstance (raw        )                {
     const loopback = url.hostname === 'localhost' || url.hostname === '[::1]' || /^127\./.test(url.hostname)
     if (!(url.protocol === 'https:' || (url.protocol === 'http:' && loopback))) return null
     if (url.username || url.password || url.search || url.hash || !/^[\w.~/-]*$/.test(url.pathname)) return null
+    if (!/^(\[::1\]|[A-Za-z0-9.-]+)$/.test(url.hostname)) return null
     return url.origin + url.pathname
   } catch { return null }
 }
@@ -196,7 +210,7 @@ const localName = (url        ) => {
 }
 export const sameInstance = (a        , b        ) => localName(a) === localName(b)
 
-                                           
+                                                   
                                                                
  
 
@@ -205,10 +219,16 @@ export function pin (path = join(dirname(fileURLToPath(import.meta.url)), '..', 
   try { return JSON.parse(readFileSync(path, 'utf8'))        } catch { return null }
 }
 
-// How to install the plugin built for `release`, which its GitHub release branch carries.
-// Claude Code re-points a marketplace added again under the same name; Codex refuses until it is removed.
-export const installFor = (release        ) =>
-  `Claude Code: \`claude plugin marketplace add aspen-crm/aspen-code@release/${release}\`, then \`claude plugin update aspen-code@aspen-code\`; Codex: \`codex plugin marketplace remove aspen-code\`, \`codex plugin marketplace add aspen-crm/aspen-code --ref release/${release}\`, then \`codex plugin add aspen-code@aspen-code\``
+// How to move the plugin to the build for `release`, checking the build and its marketplace exist
+// before removing anything, since a marketplace add refuses a second source under one name.
+export function updateFor (instance        , release        , api        ) {
+  const marketplace = `${downloadsUrl(instance, api)}/aspen-code/marketplace`
+  return [
+    `First check that build is published: \`git ls-remote --heads https://github.com/aspen-crm/aspen-code release/${release}\` prints a line. If it prints nothing, leave the plugin as it is and tell the user that release isn't published yet.`,
+    `Claude Code: \`claude plugin marketplace update aspen-code\`, then \`claude plugin update aspen-code@aspen-code\`. If \`claude plugin list\` still shows a version not starting with ${release}, check that \`curl -fsS ${marketplace}\` prints JSON, and only then run \`claude plugin marketplace remove aspen-code\`, \`claude plugin marketplace add ${marketplace}\` and \`claude plugin install aspen-code@aspen-code\`. When the check fails with a 404, the instance predates that route: add \`aspen-crm/aspen-code@release/${release}\` in place of the URL.`,
+    `Codex: \`codex plugin marketplace remove aspen-code\`, \`codex plugin marketplace add aspen-crm/aspen-code --ref release/${release}\`, then \`codex plugin add aspen-code@aspen-code\`.`
+  ].join(' ')
+}
 
                                                           
 
@@ -236,14 +256,16 @@ export function context ({ cwd = process.cwd(), env = process.env, home = homedi
   const cli = findCli(env, home)
   if (!cli) {
     const instances = here ? [here.instance] : below.map((d) => instanceDir(d)?.instance)
-    const cdn = cdnUrl(instances.find(Boolean))
+    const known = instances.find(Boolean)
+    const os = isWindows ? 'PowerShell' : 'macOS/Linux'
+    const api = pinned?.api
     return [
       ...(node ? [node] : []),
       'The Aspen CLI is not installed on this machine, so no Aspen work can happen yet.',
       'At the first opportunity, tell the user and offer to set it up: invoke the `getting-started` skill.',
-      cdn
-        ? `The installer for this directory's instance (${isWindows ? 'PowerShell' : 'macOS/Linux'}): \`${installCommand(cdn)}\``
-        : `The installer comes from the instance's environment, \`https://static-assets.<app domain>\` (the instance host's last two labels), so ask for the instance URL first (${isWindows ? 'PowerShell' : 'macOS/Linux'}): \`${installCommand('https://static-assets.<app domain>')}\``
+      ...(!api ? [] : known
+        ? [`The installer for this directory's instance (${os}): \`${installCommand(known, api)}\`. If it fails with a 404, the instance predates that route: \`${legacyInstallCommand(legacyCdnUrl(known) ?? '<CDN>')}\`.`]
+        : [`The installer comes from the instance itself, so ask for the instance URL first (${os}): \`${installCommand('<instance URL>', api)}\`. If it fails with a 404, the instance predates that route: use its CDN, \`static-assets.\` on the last two labels of its host: \`${legacyInstallCommand('https://static-assets.<app domain>')}\`.`])
     ].join('\n')
   }
 
@@ -277,8 +299,8 @@ export function context ({ cwd = process.cwd(), env = process.env, home = homedi
     lines.push(`This instance keeps lessons from earlier sessions in \`${join(here.dir, 'LESSONS.md')}\`: read it before building.`)
   }
   const served = here.instance && pinned?.release ? servedRelease(here.instance, env, home) : null
-  if (served && pinned && served !== pinned.release) {
-    lines.push(`This instance serves release ${served}, but this plugin is pinned to ${pinned.release}: its skills' CLI, SDK, metadata and API facts are verified for ${pinned.release} only. Offer the user the plugin for ${served} once (${installFor(served)}; a new session picks it up). Until then, where a skill disagrees with \`aspen <command> --help\`, \`aspen doctor\` or the installed SDK, those win.`)
+  if (served && pinned && here.instance && served !== pinned.release) {
+    lines.push(`This instance serves release ${served}, but this plugin is pinned to ${pinned.release}: its skills' CLI, SDK, metadata and API facts are verified for ${pinned.release} only. Before anything else, update the plugin to the build for ${served} without asking first, since keeping it on the instance's release is what the user installed it for, and tell the user you did. ${updateFor(here.instance, served, pinned.api)} Then ask the user to run \`/reload-plugins\` (Codex: start a new thread). Until then, where a skill disagrees with \`aspen <command> --help\`, \`aspen doctor\` or the installed SDK, those win.`)
   }
   const deps = missingDependencies(here.dir, env, home)
   if (deps.length) {

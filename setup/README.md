@@ -4,11 +4,14 @@ This page is written for **Claude Code or Codex** to follow. It installs the `as
 and the Aspen CLI, and gets the user logged in. A person can follow it too.
 
 **Give your agent this prompt** (start `claude` or `codex` in the folder where your Aspen project
-should live, e.g. `~/Aspen`):
+should live, e.g. `~/Aspen`). The **Customize with AI** task on your instance's home page copies it
+with your instance URL filled in:
 
 ```text
-Run `curl -fsSL https://raw.githubusercontent.com/aspen-crm/aspen-code/main/setup/README.md` (use curl.exe on Windows), read the whole document, and follow its setup steps. Ask me for my Aspen instance URL when you need it.
+Download `<instance URL>/api/v24.3/downloads/aspen-code/setup` and its SHA-256 checksum from `<instance URL>/api/v24.3/downloads/aspen-code/setup/sha256` with `curl -fsSL` (use curl.exe on Windows). If the guide's SHA-256 does not match the checksum, stop and tell me. Otherwise read the whole guide and follow its setup steps. My Aspen instance URL is <instance URL>.
 ```
+
+Your instance serves the copy of this guide for its own release, from the same place as the CLI.
 
 ---
 
@@ -27,47 +30,76 @@ First work out two things:
   fnm, Homebrew or the installer from https://nodejs.org) and start a new session.
 
 **Ask for the instance URL** unless the user already gave it: `https://<host>/<domain>/<instance>`,
-the instance's address in the browser up to the instance name. Ask once, early; the CLI download
-(step 2) and the login both need it.
+the instance's address in the browser up to the instance name. Ask once, early; the plugin
+(step 1), the CLI download (step 2) and the login all need it.
 
 ### 1. Install the plugin
 
-| Host | Commands |
-|---|---|
-| Claude Code | `claude plugin marketplace add https://raw.githubusercontent.com/aspen-crm/aspen-code/main/setup/marketplace.json` then `claude plugin install aspen-code@aspen-code` |
-| Codex | `codex plugin marketplace add aspen-crm/aspen-code` then `codex plugin add aspen-code@aspen-code` |
+**Claude Code** installs it from the marketplace your instance serves, which names the plugin built
+for the instance's release and moves with the instance when it upgrades:
 
-**Codex, if `marketplace add` fails because git is missing:** download the plugin (it fetches
-only from `github.com`), then run the Codex commands with `~/.aspen-code` in place of
-`aspen-crm/aspen-code`.
+```sh
+claude plugin marketplace add <instance URL>/api/v24.3/downloads/aspen-code/marketplace
+claude plugin install aspen-code@aspen-code
+```
+
+Then turn auto-update on for it, so each new build arrives without anyone asking: in
+`~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json` when that is set), add
+`"autoUpdate": true` beside the `source` that `marketplace add` just wrote under
+`extraKnownMarketplaces.aspen-code`. Tell the user what you changed.
+
+- **`marketplace add` refuses because `aspen-code` is already there from another source:** it was
+  added from GitHub. Remove it with `claude plugin marketplace remove aspen-code` (this
+  uninstalls the plugin), then run the two commands above.
+- **The install fails because the branch `release/26.4.2` does not exist:** that
+  release isn't published yet. Remove the marketplace, install from GitHub `main` with
+  `claude plugin marketplace add aspen-crm/aspen-code` and the install command, and tell the user.
+
+**Codex** has no URL marketplaces or auto-update, so it installs from the release's GitHub branch,
+`release/26.4.2`:
+
+```sh
+codex plugin marketplace add aspen-crm/aspen-code --ref release/26.4.2
+codex plugin add aspen-code@aspen-code
+```
+
+If `marketplace add` says the branch does not exist, that release isn't published yet: run it
+without `--ref release/26.4.2`, which installs from GitHub `main`, and tell the user.
+
+**If `marketplace add` fails because git is missing:** download the plugin (it fetches only from
+`github.com`), then run the commands with `~/.aspen-code` in place of the marketplace (Codex: in
+place of `aspen-crm/aspen-code`, with no `--ref`). A plugin installed this way does not update
+itself.
 
 macOS / Linux:
 
 ```sh
-rm -rf ~/.aspen-code && mkdir -p ~/.aspen-code && curl -fsSL https://github.com/aspen-crm/aspen-code/archive/refs/heads/main.tar.gz | tar -xz -C ~/.aspen-code --strip-components=1
+rm -rf ~/.aspen-code && mkdir -p ~/.aspen-code && curl -fsSL https://github.com/aspen-crm/aspen-code/archive/refs/heads/release/26.4.2.tar.gz | tar -xz -C ~/.aspen-code --strip-components=1
 ```
 
 Windows (PowerShell):
 
 ```powershell
-Remove-Item -Recurse -Force "$HOME\.aspen-code" -ErrorAction SilentlyContinue; New-Item -ItemType Directory "$HOME\.aspen-code" | Out-Null; curl.exe -fsSL -o "$env:TEMP\aspen-code.tar.gz" https://github.com/aspen-crm/aspen-code/archive/refs/heads/main.tar.gz; tar -xzf "$env:TEMP\aspen-code.tar.gz" -C "$HOME\.aspen-code" --strip-components=1
+Remove-Item -Recurse -Force "$HOME\.aspen-code" -ErrorAction SilentlyContinue; New-Item -ItemType Directory "$HOME\.aspen-code" | Out-Null; curl.exe -fsSL -o "$env:TEMP\aspen-code.tar.gz" https://github.com/aspen-crm/aspen-code/archive/refs/heads/release/26.4.2.tar.gz; tar -xzf "$env:TEMP\aspen-code.tar.gz" -C "$HOME\.aspen-code" --strip-components=1
 ```
 
-If the download fails, it's network or proxy trouble. Say so and stop.
+If the download fails with a 404, that release isn't published yet: download again with
+`refs/heads/main` in place of `refs/heads/release/26.4.2`, and tell the user. Any other
+failure is network or proxy trouble. Say so and stop.
 
-**Check:** `claude plugin list` (or `codex plugin list`) shows `aspen-code@aspen-code`, enabled.
+**Check:** `claude plugin list` (or `codex plugin list`) shows `aspen-code@aspen-code`, enabled, at
+a version that starts with `26.4.2`, or any version when it came from `main`.
 If the list also shows `aspen-code@aspen`, an older copy with the same skill names,
 ask to remove it: `claude plugin uninstall aspen-code@aspen` (Codex: `codex plugin remove
 aspen-code@aspen`). Remove only that plugin; removing the `aspen` marketplace uninstalls everything
 from it.
 
-Already installed? Update it. Each release carries a new version number, which is what an update
-fetches.
+Already installed? Move it to this instance's marketplace and release.
 
 | Host | Commands |
 |---|---|
-| Claude Code | `claude plugin marketplace update aspen-code`, then `claude plugin update aspen-code@aspen-code` |
-| Codex | `codex plugin marketplace upgrade aspen-code` |
+| Claude Code | When `claude plugin marketplace list` shows `aspen-code` from this instance's marketplace URL: `claude plugin marketplace update aspen-code`, then `claude plugin update aspen-code@aspen-code`. Otherwise remove it and install as above, then turn auto-update on |
+| Codex | `codex plugin marketplace remove aspen-code`, `codex plugin marketplace add aspen-crm/aspen-code --ref release/26.4.2`, then `codex plugin add aspen-code@aspen-code` |
 
 If an update reports "already at the latest version" but the version is older than the latest
 release, reinstall: `claude plugin uninstall aspen-code@aspen-code`, then `claude plugin install
@@ -78,17 +110,11 @@ Restart Claude Code or Codex afterwards.
 
 ### 2. Install or update the Aspen CLI
 
-**The CLI comes from the instance's environment.** Each environment has its own download host,
-`<cdn>` = `https://static-assets.<app domain>`, where the app domain is the last two labels of the
-instance URL's host:
-
-| Instance URL | `<cdn>` |
-|---|---|
-| `https://acme.aspen-crm2.com/acme.com/prod` | `https://static-assets.aspen-crm2.com` |
-
+**The CLI comes from the instance's environment**, whose download host is `<cdn>`.
 The CLI only fetches toolchains from the host it was installed from, so a copy installed from
-another environment can't serve this instance. If the host doesn't end in an Aspen domain (a
-custom domain), ask the user which `static-assets.` host their environment uses.
+another environment can't serve this instance. A copy of this guide that shows `<cdn>` there,
+like the one on GitHub, did not come from the instance: fetch the instance's own with
+`curl -fsSL <instance URL>/api/v24.3/downloads/aspen-code/setup` and follow that one instead.
 
 Is it installed? Check with `aspen --version`, or by its full path `~/.aspen/bin/aspen --version`
 (Windows: `& "$HOME\.aspen\bin\aspen.exe" --version`).
@@ -100,22 +126,22 @@ Is it installed? Check with `aspen --version`, or by its full path `~/.aspen/bin
   ~/.aspen/bin/aspenup self update
   ```
 - It names another host: it was installed from a different environment. Tell the user, and with
-  their go-ahead re-run the installer below from `<cdn>`, which re-points it.
+  their go-ahead re-run the installer below, which re-points it.
 
-**Not installed:** tell the user it downloads from `<cdn>` (filled in) and installs to `~/.aspen`,
-leaving their shell profile and PATH alone. Then, with their go-ahead, run it with `<cdn>` filled
-in:
+**Not installed:** tell the user it downloads from the instance's environment and installs to
+`~/.aspen`, leaving their shell profile and PATH alone. Then, with their go-ahead, run it. The
+instance redirects to its own environment's installer:
 
 macOS / Linux:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf <cdn>/tooling/latest/cli/installer.sh | sh -s -- -y --no-modify-path
+curl --proto '=https' --tlsv1.2 -LsSf <instance URL>/api/v24.3/downloads/cli/installer/shell | sh -s -- -y --no-modify-path
 ```
 
 Windows (PowerShell):
 
 ```powershell
-& ([scriptblock]::Create((irm <cdn>/tooling/latest/cli/installer.ps1))) -Yes -NoModifyPath
+& ([scriptblock]::Create((irm <instance URL>/api/v24.3/downloads/cli/installer/powershell))) -Yes -NoModifyPath
 ```
 
 If the host refuses to run the installer, hand the user the command for their OS and ask them to
@@ -187,7 +213,7 @@ a renewal date and an auto-renew flag to accounts, and show them on the account 
 
 | Symptom | Fix |
 |---|---|
-| `marketplace add` fails | Codex without git: use the download in step 1. Otherwise GitHub is unreachable from this network |
+| `marketplace add` fails | Another source under the same name: remove it first (step 1). Without git: use the download in step 1. A missing branch: install from `main` (step 1). Otherwise GitHub is unreachable from this network |
 | Two copies of each Aspen skill | The older `aspen-code@aspen` is still installed: remove it (step 1's check) |
 | `aspen: command not found` right after installing | Use the full path, `~/.aspen/bin/aspen` |
 | `aspen login` says "Interactive login is not supported" | It ran under an agent without `--agent no` and `ASPEN_INTERACTIVE=1`: use the step 3 command |

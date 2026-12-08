@@ -23,25 +23,28 @@ the `instance.cli-matches-instance` mismatch. Report the versions before and aft
 
 **Not installed:** the CLI ships as **aspenup**, a launcher that installs `aspen` and `aspenc` and
 later fetches each instance's toolchain, always from the environment it was installed from. So
-install from the instance's environment: `<cdn>` = `https://static-assets.<app domain>`, the app
-domain being the last two labels of the instance host (`https://abc.aspen-crm2.com/acme.com/dev` →
-`https://static-assets.aspen-crm2.com`). Ask for the instance URL if you don't have it; for a
-custom-domain host, ask for their `static-assets.` host. An existing install whose `aspenup show`
-prints another `cdn:` can't serve this instance; tell the user and, with consent, reinstall.
+install it from the instance itself, whose installer route redirects to its own environment, on
+any domain. Ask for the instance URL if you don't have it. An existing install can't serve this
+instance when the `cdn:` host `aspenup show` prints differs from the `location:` host of
+`curl -sI <instance URL>/api/v24.3/downloads/cli/installer/shell`; tell the user and, with
+consent, reinstall.
 
-Say what it does (downloads from `<cdn>`, installs to `~/.aspen`). **Required:** ask before
-running it:
+Say what it does (downloads from the instance's environment, installs to `~/.aspen`).
+**Required:** ask before running it:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf <cdn>/tooling/latest/cli/installer.sh | sh -s -- -y --no-modify-path
+curl --proto '=https' --tlsv1.2 -LsSf <instance URL>/api/v24.3/downloads/cli/installer/shell | sh -s -- -y --no-modify-path
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm <cdn>/tooling/latest/cli/installer.ps1))) -Yes -NoModifyPath
+& ([scriptblock]::Create((irm <instance URL>/api/v24.3/downloads/cli/installer/powershell))) -Yes -NoModifyPath
 ```
 
 `-y`/`-Yes` answers the installer's own prompt (the user's consent to you is the confirmation) and
-`--no-modify-path`/`-NoModifyPath` leaves the shell profile and PATH alone. If the host blocks the
+`--no-modify-path`/`-NoModifyPath` leaves the shell profile and PATH alone. A 404 means the
+instance predates that route: run the same command with
+`https://static-assets.<last two labels of the instance host>/tooling/latest/cli/installer.sh`
+(`installer.ps1` on Windows) in place of the route. If the host blocks the
 command, don't work around it: give the user the command for their OS to run in a terminal and
 wait for them.
 

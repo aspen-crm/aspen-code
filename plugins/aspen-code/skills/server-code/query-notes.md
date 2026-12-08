@@ -28,7 +28,8 @@ engine. It applies to trigger queries (`context.services().query()`) and list-vi
   is rejected.
 - **Checkbox, number, percentage and currency literals are unquoted** (`is_active_c = true`);
   ids, text, picklists and dates are quoted.
-- `IN ('id1','id2',…)` works; chunk a long computed id set (the patterns use 100).
+- `IN ('id1','id2',…)` works; chunk a long computed id set (the patterns use 100). A query takes
+  at most 65535 values across `WHERE` and `HAVING`, each `IN` member counting as one.
 - **`CURRENT_USER()` compares only against a user-reference field, with `=` or `!=`**: an `id`
   lookup/parent to `user_p`, or a polyid that allows `user_p`, such as `owner_p` on `case_p`,
   `lead_p`,
