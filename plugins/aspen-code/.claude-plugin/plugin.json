@@ -2,7 +2,7 @@
   "name": "aspen-code",
   "displayName": "Aspen Code",
   "description": "Build on an Aspen instance with the aspen CLI: install it, log in with OAuth, author metadata, Rust triggers and web APIs, and TypeScript pages, validate offline, deploy through the check-in chain, and verify.",
-  "version": "26.4.2-build.2",
+  "version": "26.4.2-build.3",
   "author": {
     "name": "Aspen CRM"
   },
