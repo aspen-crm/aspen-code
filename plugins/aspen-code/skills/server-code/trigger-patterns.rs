@@ -161,24 +161,23 @@ fn check_failures(result: &BatchProcessed, ctx: &str) -> error::Result<()> {
     Ok(())
 }
 
-/// A task record pointed at `what`, with each polyid's discriminator set.
+/// A task record pointed at `what`, with each polyid's discriminator set. `task_p` has no
+/// priority or description field: the subject (at most 250 characters) carries the ask.
 fn task(
     subject: String,
     owner: Option<Uuid>,
     what: Uuid,
     what_on: &str,
     due_in_days: i64,
-    description: String,
 ) -> error::Result<RecordInput> {
+    let subject: String = subject.chars().take(250).collect();
     let mut b = RecordInput::builder()
         .field("subject_p", RecordFieldValue::Text(subject))
         .field("status_p", RecordFieldValue::Picklist("open_p".into()))
-        .field("priority_p", RecordFieldValue::Picklist("high_p".into()))
         .field("what_p", RecordFieldValue::PolyidParent(what))
         .field("whaton_p", RecordFieldValue::PicklistObjectRef(what_on.into()))
         .field("due_date_p", RecordFieldValue::Date(today_plus_days(due_in_days)))
-        .field("when_p", RecordFieldValue::Datetime(Timestamp::now().into()))
-        .field("description_p", RecordFieldValue::TextLong(description));
+        .field("when_p", RecordFieldValue::Datetime(Timestamp::now().into()));
     if let Some(oid) = owner {
         b = b
             .field("owner_p", RecordFieldValue::PolyidParent(oid))
@@ -350,12 +349,11 @@ impl opp_won_brief_c for Entrypoints {
                     continue;
                 }
                 tasks.push(task(
-                    format!("Complete deal brief for {opp_name}"),
+                    format!("Complete deal brief for {opp_name}: why they bought, what was committed"),
                     owner,
                     opp_id,
                     "opportunity_p",
                     3,
-                    "Deal closed won. Record why the customer bought and what was committed.".into(),
                 )?);
             }
         }
@@ -780,12 +778,11 @@ fn escalate_after(batch: &ImmutableBatch<'_>, services: &PlatformServices<'_>) -
             let Some(case_id) = cell_id(row, 0) else { continue };
             let subject = cell_text(row, 1).unwrap_or_else(|| "case".into());
             tasks.push(task(
-                format!("Escalated: {subject}"),
+                format!("Escalated to critical, contact the account today: {subject}"),
                 cell_id(row, 2),
                 case_id,
                 "case_p",
                 1,
-                "This case was raised to critical. Contact the account today.".into(),
             )?);
         }
     }

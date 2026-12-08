@@ -22,8 +22,10 @@ Gather the evidence:
 
 Audit, highest severity first:
 1. **Destructive:** a field, picklist item, list-view column or tab removed, or its file deleted
-   (deployed metadata can't be deleted; retire with `"active": false`); a narrowed type, length
-   or scale.
+   (deployed metadata can't be deleted; a tab, tab collection, layout, list view, object type or
+   picklist item retires with `"active": false`, while an object, field, list-view column, layout
+   section, section field or collection entry has no `active` and can't be retired); a narrowed
+   type, length or scale.
 2. **Breaking:** a field type or subtype change; a picklist item retired that records may carry; a
    layout, list view or trigger still reading something retired; a tab collection overlay whose
    `tabs` omits custom tabs already deployed.

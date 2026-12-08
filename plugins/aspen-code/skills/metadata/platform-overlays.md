@@ -12,28 +12,27 @@ jq '{extensibility, locks}' metadata/platform/object_p/<object>.json
 - **`extensibility`** (objects only; absent means `full`): `locked` refuses any overlay of the
   object ("declares extensibility 'locked' and cannot be extended"), so put the field on a custom
   object (`lean-data-model`). `locked` and `limited` both refuse a custom object type on the
-  object; `limited` still takes an overlay. The catalog in
-  [platform-objects.md](../lean-data-model/platform-objects.md) lists each object's value.
+  object; `limited` still takes an overlay. `full` says nothing about new fields: `locks` decide
+  that. The catalog in [platform-objects.md](../lean-data-model/platform-objects.md) lists each
+  object's value.
 - **`locks`** (any platform component): `{locator, state}` statements applied in order, a later
   one overriding an earlier one it overlaps. `*` is the whole component, `fields` the list itself
   (whether new fields may be added), `fields[*]` each platform field, `fields[*].label` one
-  attribute of each; `items`, `sections` and `tabs` work the same way. `email_p` locks `fields`,
-  so it takes no new field; `contact_role_p` locks `*` and unlocks `fields`, so it takes new
-  fields but no other change.
-- An attribute no statement names keeps its component type's default: `label`, `description`
-  and an object's `fields` list are open, most others locked. For those, the compile is the
-  check.
+  attribute of each; `items`, `sections` and `tabs` work the same way. An attribute no statement
+  names keeps its component type's default: on an object only the `fields` list is open.
+- What is locked varies by component and release, so plan the overlay as if it works and let the
+  compile decide: it names each refused attribute "is locked and cannot be extended".
 
 ## What a refusal means
 
 - "attribute '<x>.fields' is locked and cannot be extended" on a platform object type: list the
   field on a custom object type on that object instead, and give the records that type. Refused
   on the platform object itself: put the field on a custom object (`lean-data-model`).
-- Any other "is locked": that entry can't change. A platform picklist item usually takes a new
-  `label`, `description` and `active`, and on most object-dependent picklists `parent-objects`:
-  widen those rather than forcing data to fit. Add `_c` entries beside the platform ones.
-- "reserved for the platform" on a `_c` layout for a platform object: extend the platform layout
-  instead. A layout for your own object type on a platform object is fine.
+- Any other "is locked": that attribute can't change. Leave it, and put the change where it is
+  accepted: a `_c` entry beside the platform ones, a custom object type, or a custom object.
+- "At most one active layout_p is allowed per object" on a `_c` layout for a platform object:
+  extend the platform layout instead. A layout for your own object type on a platform object is
+  fine.
 
 ## `_p` fields an object type doesn't get
 

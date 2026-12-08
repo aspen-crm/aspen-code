@@ -12,6 +12,7 @@ this is the order and the judgment around them.
 
 ```sh
 aspen compile                 # Rust, then TypeScript, then metadata; stops at the first failure
+aspen compile --code          # Rust and TypeScript, no metadata
 aspen compile --metadata      # metadata only (offline validator → metadata/compiled/)
 aspen compile --rust          # the rust/ crate only
 aspen compile --typescript    # the typescript/ project only
@@ -35,8 +36,10 @@ The deploy can appear successful while leaving the code unchanged.
   human; don't clear it.
 - A set of related changes: `metadata-reviewer` on the diff first.
 - **Config vars:** if `./config_vars.json` exists, `save-package` uploads it after the save, and
-  the upload clears every var the file doesn't list. Check it lists every var; if unsure, say so
-  in the deploy question below.
+  the upload clears every var the file doesn't list. The path is resolved against the shell's
+  working directory, so run from the instance directory; `--config-vars-file <FILE>` overrides it,
+  and that file must exist. Check it lists every var; if unsure, say so in the deploy question
+  below.
 - **Required:** ask the human, naming the instance (`.aspen/config.toml`), the components going
   out and whether code is included, and wait for a yes. It changes a shared instance, and the
   components it creates can't be deleted yet. A user who already said to deploy this change has

@@ -1,11 +1,12 @@
 /**
  * Styling checks that guard-ui.mjs runs on each write to an instance's `typescript/`. Each new
  * finding is denied with its fix:
- * - a hardcoded color, shadow, spacing, radius, border width or font value where a token exists;
+ * - a hardcoded color (hex, a color function or a CSS color name), shadow, or a px, rem, em or pt
+ *   spacing, radius, border width, font size or line height, or font value, where a token exists;
  * - an `--ap-*` name the installed SDK's token snapshot does not define (no snapshot, no check);
  * - a table, button, select or textarea styled from semantic tokens, not its component tokens;
  * - a native `<select>`, `<datalist>` or date/time `<input>`;
- * - a text glyph or emoji standing in for an icon.
+ * - a text glyph, emoji or HTML entity (`&times;`) standing in for an icon.
  * `aspen-token-exempt: <reason>` on a line or the line above exempts that line's value or glyph;
  * `aspen-component-exempt` in a file exempts it from the component and native-control checks.
  */
@@ -112,8 +113,31 @@ function stripCalls (source        , name        ) {
 
 // ---- the rules ---------------------------------------------------------------------
 
-const COLOR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/
-const PX_LITERAL = /(?<![\w-])-?\d+(\.\d+)?px\b/
+/**
+ * The CSS named colors. `transparent`, `currentColor`, `inherit` and the other keywords are not
+ * here: they carry no value of their own. A name only counts as a whole word, so `theme.red` and
+ * `--red` are not one.
+ */
+const NAMED_COLORS = 'aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|' +
+  'blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|' +
+  'crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgr[ae]y|darkgreen|darkkhaki|darkmagenta|' +
+  'darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|' +
+  'darkslategr[ae]y|darkturquoise|darkviolet|deeppink|deepskyblue|dimgr[ae]y|dodgerblue|firebrick|' +
+  'floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gr[ae]y|green|greenyellow|' +
+  'honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|' +
+  'lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgr[ae]y|lightgreen|lightpink|' +
+  'lightsalmon|lightseagreen|lightskyblue|lightslategr[ae]y|lightsteelblue|lightyellow|lime|' +
+  'limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|' +
+  'mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|' +
+  'mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|' +
+  'palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|' +
+  'powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|' +
+  'seashell|sienna|silver|skyblue|slateblue|slategr[ae]y|snow|springgreen|steelblue|tan|teal|' +
+  'thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen'
+const COLOR_LITERAL = new RegExp(String.raw`#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\b(?:hwb|lab|lch|oklab|oklch)\(|` +
+  String.raw`(?<![\w.$#-])(?:${NAMED_COLORS})(?![\w.$(-])`, 'i')
+/** A length in px, rem, em or pt; zero is no hardcode, and a unitless number is left to each rule. */
+const PX_LITERAL = /(?<![\w.-])-?(?!0*\.?0+(?:px|r?em|pt)\b)(\d+(\.\d+)?|\.\d+)(px|rem|em|pt)\b/
 
 /** Keyed by CSS property: `240px` is a hardcode as `padding` but not as `min-width`. */
 const RULES = [
@@ -121,7 +145,7 @@ const RULES = [
     properties: /^(color|background-color|background|border(-(top|right|bottom|left))?-color|outline-color|text-decoration-color|caret-color|fill|stroke|border(-(top|right|bottom|left))?|outline)$/,
     literal: COLOR_LITERAL,
     family: '--ap-sem-color-*',
-    note: 'light and dark both come free from a color token; a hex is only ever correct in one of them'
+    note: 'light and dark both come free from a color token; a literal is only ever correct in one of them'
   },
   {
     properties: /^box-shadow$/,
@@ -357,9 +381,19 @@ const GLYPH = /^[\u25B2-\u25C3\u2039\u203A\u00AB\u00BB\u27E8\u27E9\u00D7\u2715-\
 const PICTOGRAPH = /^\p{Extended_Pictographic}$/u
 const TEXT_MARK = /^[\u00A9\u00AE\u2122\u203C\u2049\u3030\u303D]$/u
 const isGlyph = (ch        ) => GLYPH.test(ch) || (PICTOGRAPH.test(ch) && !TEXT_MARK.test(ch))
+/** HTML entities for the glyphs above, so `&times;` reads as the `×` it renders. */
+const ENTITIES                         = {
+  times: '\u00D7', larr: '\u2190', uarr: '\u2191', rarr: '\u2192', darr: '\u2193',
+  lsaquo: '\u2039', rsaquo: '\u203A', laquo: '\u00AB', raquo: '\u00BB', check: '\u2713',
+  cross: '\u2717', vellip: '\u22EE', langle: '\u27E8', rangle: '\u27E9'
+}
+const codePoint = (n        ) => (n <= 0x10FFFF ? String.fromCodePoint(n) : '')
 const unescape = (text        ) => text
-  .replace(/\\u\{([0-9a-fA-F]{1,6})\}/g, (_        , hex        ) => String.fromCodePoint(parseInt(hex, 16)))
+  .replace(/\\u\{([0-9a-fA-F]{1,6})\}/g, (_        , hex        ) => codePoint(parseInt(hex, 16)))
   .replace(/\\u([0-9a-fA-F]{4})/g, (_        , hex        ) => String.fromCharCode(parseInt(hex, 16)))
+  .replace(/&#x([0-9a-fA-F]{1,6});/g, (_        , hex        ) => codePoint(parseInt(hex, 16)))
+  .replace(/&#(\d{1,7});/g, (_        , dec        ) => codePoint(Number(dec)))
+  .replace(/&([a-zA-Z]+);/g, (entity        , name        ) => Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : entity)
 const onlyGlyphs = (raw        ) => {
   const text = unescape(raw)
   if (/^\s[\s\S]*\s$/.test(text)) return false
@@ -531,9 +565,9 @@ export function decide (
         ? 'Custom UI renders in a shadow root the platform fills with the installed SDK\'s ' +
           'token snapshot, so every Public `--ap-*` token resolves, including its dark value ' +
           'and its responsive steps, which a literal cannot follow:\n'
-        : 'A token carries a dark value and responsive steps a literal cannot follow. The ' +
-          'installed SDK ships no token snapshot, so write the token with the light value as ' +
-          'its fallback (`var(--ap-…, <value>)`):\n') +
+        : 'A token carries a dark value and responsive steps a literal cannot follow. Write ' +
+          'the token without a fallback value; no installed SDK here ships a token snapshot ' +
+          'to check its name against, so install it first (below):\n') +
       listed(hardcoded, ({ line, property, value, family, note }) =>
         `  line ${line}: \`${property}: ${value}\` → use \`${family}\`` + (note ? ` (${note})` : '')
       )
@@ -598,8 +632,8 @@ export function decide (
         'writing the string. '
       : 'No installed `@aspen-crm/sdk` here ships a token snapshot, so there are no typed token ' +
         'modules and nothing checks a name. Run `npm install` in `typescript/` (it installs the ' +
-        'SDK `aspen init` pinned) and tell the human you did; until then, read names off a native ' +
-        'element and keep the light value as the `var()` fallback. ') +
+        'SDK `aspen init` pinned) and tell the human you did, then take names from its typed ' +
+        'modules. Do not write a `var()` fallback value in its place. ') +
     'If a value genuinely has no token, keep it and put ' +
     '`aspen-token-exempt: <reason>` in a comment on that line or the line above.'
   )

@@ -106,8 +106,8 @@ it, an unmapped value fails the row.
 
 ## Conversions `load` already does
 
-Everything in the Aspen mapping format still holds: values are sent as strings, `null` clears a
-field, datetimes become `YYYY-MM-DDTHH:MM:SS.mmmZ`, dates `YYYY-MM-DD`, and a lookup to the same
+Everything in the Aspen mapping format still holds: values are sent as strings (a checkbox as a
+boolean), `null` clears a field, datetimes become `YYYY-MM-DDTHH:MM:SS.mmmZ`, dates `YYYY-MM-DD`, and a lookup to the same
 object or to one loaded later is filled by a second pass. On top of that, `sfmigrate extract`
 turns the Bulk API's empty strings into `null`, so a blank Salesforce lookup arrives blank rather
 than as `""`.

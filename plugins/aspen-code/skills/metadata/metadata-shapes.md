@@ -27,12 +27,16 @@ suggests.
   `team_p.user_p = CURRENT_USER()`); the AQL rules in `../server-code/query-notes.md` apply.
 - A `field` column names one field of the list view's object; a dotted `"field":
   "product_p.sku_p"` is an unresolved reference. Dot-walking is a `relationship` column that
-  carries **only** `expression` (the path, `product_p.sku_p`). `field` and `relationships` are
-  derived from it at check-in, and authoring either fails "must not be specified; it is derived
-  from 'expression'". This is the same for a layout section's columns.
+  carries **only** `expression` (the path):
+  `{"name": "acct_name_c", "column-type": "relationship", "expression": "acct_c.name_p"}`.
+  `field` and `relationships` are derived from it at check-in, and authoring either fails "must
+  not be specified; it is derived from 'expression'". This is the same for a layout section's
+  columns.
 - A hop through a polyid names the target object with `->`:
   `customer_p->account_p.industry_c`.
-- A list view's `sort` names a **column** by its `name`, not the field the column shows.
+- A list view's `sort` names a **column** by its `name`, not the field the column shows. That
+  field must be `indexed` or `unique`, or the compile fails "is not sortable because it is neither
+  indexed nor unique".
 
 ## Reading the instance before you author
 

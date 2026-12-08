@@ -12,16 +12,19 @@ question, so the placement table's yes stands for it.
 
 ## 1. Where it goes
 
-- An entry module under `typescript/src/` exports `definePage(render, { path })` or
-  `defineLayoutSection(render, { objectName, supportedRecordModes, renderFrame })` from
-  `@aspen-crm/sdk`; `render` gets `{ element, … }` and returns `{ unmount }`. The build reads the
-  declarations as literals: a page's `path` (`'/plan'`), a section's object and record modes
+- An entry module under `typescript/src/` exports `definePage(render, { label, path,
+  routeOverrides? })` or `defineLayoutSection(render, { label, objectName, renderFrame,
+  supportedRecordModes, fields? })` from `@aspen-crm/sdk`; `render` gets `{ element, … }` and
+  returns `{ unmount }`. `label` is the display name of the `ui_route_p` or `layout_section_p`
+  record; `description` is optional. A missing or blank `label` fails the build. The build reads
+  the declarations as literals: a page's `path` (`'/plan'`), a section's object and record modes
   (`create`, `edit`, `view`). `element` takes plain DOM or a framework root you mount
   (`createRoot(element)`).
 - Name it in `typescript/aspen.client.json`: a page under `routing.routes`, a layout section under
   `layout.sections`, each `{"module", "export", "name"}`; aspen-ui refuses any other key there,
-  `path` included. Keep the scaffolded `/` route, with a `name` and `{ path: '/' }` in its
-  `definePage`: aspen-ui fails a configuration with no route.
+  `path` included. A configuration needs `routing` or `layout`: a layout-only one is valid, but a
+  `routing` must list at least one route. Keep the scaffolded `/` route, with a `name` and
+  `{ label: 'Home', path: '/' }` in its `definePage`.
 - **A route renders only with its record.** The build writes each route's `ui_route_p`,
   `ui_main_c.<name>`, into `typescript/dist/metadata/ui_code_p/`, and `save-package` ships it; the
   platform answers Page not found for a route without one. An `@aspen-crm/ui-tools` older than
@@ -30,9 +33,10 @@ question, so the placement table's yes stands for it.
   human no page can render on this release yet.
 - Styles go in a stylesheet the entry imports (`import './plan.css'`), which the platform links
   inside the page's shadow root.
-- A page tab is a `custom_route` `tab_p` whose `ui-route` names `ui_main_c.<route name>`; a
-  layout's `custom_code` section names `ui_main_c.<section name>` in `layout-section`
-  (`metadata`'s `metadata-shapes.md`).
+- A page tab is a `custom_route` `tab_p` whose `ui-route` names `ui_main_c.<route name>`. A
+  layout section goes in a `layout_p`'s `sections` as `{"name", "label", "section-type":
+  "custom_code", "layout-section": "ui_main_c.<section name>"}`; check-in fails when no
+  `layout_section_p` has that name.
   A custom (`_c`) codefile serves at `/ui/c/<base-url-path-part>/<route path>`; `/ui/a/` is app
   scope, not yours.
 - **A native list or action that opens your page** (a related list's +, opening a record): keep

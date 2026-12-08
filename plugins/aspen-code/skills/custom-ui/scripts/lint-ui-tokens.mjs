@@ -106,8 +106,8 @@ if (asJson) {
     `\n${counted} ${plural(counted, 'finding')} in ${results.length} ${plural(results.length, 'file')}. ` +
     (unchecked < files
       ? 'Token names come from the installed SDK (`typescript/node_modules/@aspen-crm/sdk/dist/tokens/`). '
-      : 'No installed SDK ships a token snapshot: run `npm install` in `typescript/`, or read names ' +
-        'off a native element and keep the light value as the `var()` fallback. ') +
+      : 'No installed SDK ships a token snapshot: run `npm install` in `typescript/` and take names ' +
+        'from its typed modules, not a `var()` fallback value. ') +
     'For a value the system has no token for, add ' +
     '`aspen-token-exempt: <reason>` in a comment on that line or the line above, or ' +
     '`aspen-component-exempt: <reason>` anywhere in the file for a component or native-control finding.'

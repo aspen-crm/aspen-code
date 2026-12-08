@@ -32,6 +32,8 @@ const objectType = (name) => ({ name, type: 'picklist', subtype: 'object_type_re
 const number = (name) => ({ name, type: 'number', subtype: 'number' })
 const date = (name) => ({ name, type: 'date', subtype: 'date' })
 const datetime = (name) => ({ name, type: 'datetime', subtype: 'datetime' })
+const email = (name, o = {}) => ({ ...text(name, o), subtype: 'email' })
+const checkbox = (name) => ({ name, type: 'checkbox', subtype: 'checkbox' })
 const SYSTEM = [{ name: 'id_p', type: 'id', subtype: 'id' }, datetime('ct_p'), datetime('mt_p'), lookup('cb_p', 'user_p'), lookup('mb_p', 'user_p')]
 
 async function mockInstance ({ base, objects, picklists, records, failCreate = () => false, warnCreate = () => false, expireAfter = Infinity, api = PINNED_API, rules = () => null, stored = () => {} }) {
@@ -54,7 +56,15 @@ async function mockInstance ({ base, objects, picklists, records, failCreate = (
     const path = url.pathname
     const origin = `http://${req.headers.host}`
     const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-    const fail = (detail, status = 200) => send(status, { status: 'FAILURE', failures: [{ error_type: 'INVALID_DATA', detail, display_detail: detail }] })
+    // A refused request: 4xx or 5xx with `failures`, and nothing else.
+    const fail = (detail, status = 422) => send(status, { failures: [{ error_type: 'INVALID_DATA', detail, display_detail: detail }] })
+    // A request body with a key its endpoint does not declare is refused, as the real one does.
+    const unknownKey = (obj, allowed) => obj && typeof obj === 'object' ? Object.keys(obj).find(k => !allowed.includes(k)) : null
+    // A batch answers 200 when every item succeeded, 207 otherwise.
+    const batch = (data, extra = {}) => {
+      const status = data.some(d => d.status === 'FAILURE') ? 'FAILURE' : data.some(d => d.status === 'WARNING') ? 'WARNING' : 'SUCCESS'
+      return send(status === 'SUCCESS' ? 200 : 207, { status, data, ...extra })
+    }
 
     if (path === '/.well-known/oauth-protected-resource') return send(200, { resource: origin, authorization_servers: [origin] })
     if (path === '/.well-known/oauth-authorization-server') {
@@ -100,21 +110,31 @@ async function mockInstance ({ base, objects, picklists, records, failCreate = (
     access.set(token, uses + 1)
 
     if (route === '/describe/identifiers/object_p') {
-      return send(200, { status: 'SUCCESS', overview: { size: Object.keys(objects).length, has_more_rows: false }, data: Object.keys(objects).map(name => ({ name, label: name, 'object-type': null })) })
+      const bad = unknownKey(body, ['filter', 'max_results']) ?? unknownKey(body.filter, ['name'])
+      if (bad) return fail(`unknown field \`${bad}\``)
+      const max = body.max_results ?? 5000
+      if (!Number.isInteger(max) || max < 1 || max > 5000) return fail('max_results is from 1 to 5000')
+      const names = Object.keys(objects).filter(n => !body.filter?.name || body.filter.name.includes(n))
+      return send(200, { data: names.slice(0, max).map(name => ({ name, label: name })), has_more: names.length > max })
     }
     if (route === '/describe/object_p' || route === '/describe/picklist_p') {
+      const bad = unknownKey(body, route === '/describe/object_p' ? ['data'] : ['data', 'filter_inactive'])
+      if (bad) return fail(`unknown field \`${bad}\``)
+      if (!body.data?.length || body.data.length > 500) return fail('data holds 1 to 500 entries')
       const variants = []
       const data = body.data.map(({ name }) => {
         const known = route === '/describe/object_p' ? objects[name] : picklists[name]
         if (!known) return { status: 'FAILURE', name, failures: [{ error_type: 'NOT_FOUND' }] }
         variants.push(route === '/describe/object_p'
-          ? { name, label: name, active: true, fields: fieldsOf(name).map(f => ({ label: f.name, active: true, required: false, unique: false, 'read-only': false, ...f })) }
-          : { name, label: name, items: known.map(v => typeof v === 'string' ? { name: v, label: v, active: true } : { active: true, ...v }) })
-        return { status: 'SUCCESS', name, 'object-type': null, 'variant-index': variants.length - 1 }
+          ? { name, label: name, fields: fieldsOf(name).map(f => ({ label: f.name, required: false, unique: false, 'read-only': false, ...f })) }
+          : { name, label: name, items: known.map(v => typeof v === 'string' ? { name: v, label: v, active: true } : { active: true, ...v }).filter(i => !body.filter_inactive || i.active) })
+        return { status: 'SUCCESS', name, 'object-type': null, 'object-type-label': null, 'variant-index': variants.length - 1 }
       })
-      return send(200, { status: 'SUCCESS', data, supplemental: { variants } })
+      return batch(data, variants.length ? { supplemental: { variants } } : {})
     }
     if (route === '/data/query') {
+      const bad = unknownKey(body, ['query'])
+      if (bad) return fail(`unknown field \`${bad}\``)
       const m = /^SELECT (.+?) FROM (\w+)(?: WHERE (.+?))?(?: ORDER BY (.+?))? LIMIT (\d+)(?: OFFSET (\d+))?$/.exec(body.query)
       if (!m) return fail(`cannot parse ${body.query}`)
       const [, list, obj, where, order, limit, offset = '0'] = m
@@ -140,6 +160,7 @@ async function mockInstance ({ base, objects, picklists, records, failCreate = (
         const keys = order.split(',').map(s => s.trim())
         rows = [...rows].sort((a, b) => { for (const k of keys) { if (a[k] < b[k]) return -1; if (a[k] > b[k]) return 1 } return 0 })
       }
+      const more = rows.length > +offset + +limit
       rows = rows.slice(+offset, +offset + +limit)
       const cols = list.split(',').map(s => s.trim()).map(s => { const l = /^longtext\((\w+)\) (\w+)$/.exec(s); return l ? { from: l[1], as: l[2], full: true } : { from: s, as: s } })
       const def = Object.fromEntries(fieldsOf(obj).map(f => [f.name, f]))
@@ -148,9 +169,10 @@ async function mockInstance ({ base, objects, picklists, records, failCreate = (
         const v = r[c.from] ?? null
         return [c.as, v != null && def[c.from].subtype === 'long' && !c.full ? v.slice(0, 255) : v]
       })))
-      return send(200, { status: 'SUCCESS', overview: { size: out.length }, data: out })
+      return send(200, { columns: cols.map(c => ({ name: c.as })), rows: out, has_more: more })
     }
     const w = /^\/data\/(\w+)$/.exec(route)
+    if (w && unknownKey(body, ['data'])) return fail(`unknown field \`${unknownKey(body, ['data'])}\``)
     if (w && req.method === 'DELETE') {
       const list = records[w[1]] ?? []
       const data = body.data.map(({ id_p: id }) => {
@@ -159,13 +181,14 @@ async function mockInstance ({ base, objects, picklists, records, failCreate = (
         list.splice(at, 1)
         return { status: 'SUCCESS', id }
       })
-      return send(200, { status: data.every(d => d.status === 'SUCCESS') ? 'SUCCESS' : 'FAILURE', data })
+      return batch(data)
     }
     if (w && (req.method === 'POST' || req.method === 'PATCH')) {
       const obj = w[1]
       if (!objects[obj]) return fail(`unknown object ${obj}`, 404)
-      if (body.data.length > 500) return send(400, { status: 'FAILURE', failures: [{ error_type: 'BATCH_ERROR', subtype: 'TOO_MANY_RECORDS' }] })
-      if (body.data.some(r => Object.values(r).some(v => v !== null && typeof v !== 'string'))) return send(422, { failures: [{ error_type: 'UNPROCESSABLE' }] })
+      if (body.data.length > 500) return send(422, { failures: [{ error_type: 'BATCH_ERROR', subtype: 'TOO_MANY_RECORDS' }] })
+      // A value is a string or null; a boolean only for a checkbox.
+      if (body.data.some(r => Object.values(r).some(v => v !== null && typeof v !== 'string' && typeof v !== 'boolean'))) return send(422, { failures: [{ error_type: 'UNPROCESSABLE' }] })
       if (req.method === 'POST' && failCreate(obj)) return send(500, { failures: [{ error_type: 'INTERNAL_ERROR', detail: 'boom' }] })
       const def = Object.fromEntries(fieldsOf(obj).map(f => [f.name, f]))
       const rowFail = (detail) => ({ status: 'FAILURE', failures: [{ error_type: 'INVALID_DATA', detail, display_detail: detail }] })
@@ -177,6 +200,7 @@ async function mockInstance ({ base, objects, picklists, records, failCreate = (
           const f = def[k]
           if (!f) return rowFail(`unknown field ${k}`)
           if (SYSTEM.some(s => s.name === k)) return rowFail(`${k} is a system field`)
+          if (f.type === 'checkbox' ? typeof v !== 'boolean' : typeof v === 'boolean') return rowFail(`${k}: ${f.type === 'checkbox' ? 'a checkbox takes true or false' : 'not a checkbox'}`)
           if (v === null) continue
           if (f.type === 'datetime' && !DATETIME.test(v)) return rowFail(`${k}: not a valid Datetime`)
           if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return rowFail(`${k}: not a valid Date`)
@@ -197,8 +221,7 @@ async function mockInstance ({ base, objects, picklists, records, failCreate = (
         if (warnCreate(obj)) return { status: 'WARNING', id: rec.id_p, warnings: [{ error_type: 'INVALID_DATA', detail: 'applied with a warning', display_detail: '' }] }
         return { status: 'SUCCESS', id: rec.id_p }
       })
-      const status = data.some(d => d.status === 'FAILURE') ? 'FAILURE' : data.some(d => d.status === 'WARNING') ? 'WARNING' : 'SUCCESS'
-      return send(200, { status, data })
+      return batch(data)
     }
     send(404, { failures: [{ error_type: 'NOT_FOUND' }] })
   })
@@ -217,12 +240,12 @@ const SOURCE_OBJECTS = {
   visit_c: [text('subject_c'), text('about_c')] // about_c holds a company or a person id
 }
 const TARGET_OBJECTS = {
-  user_p: [text('email_p', { unique: true })],
+  user_p: [email('email_p', { unique: true })],
   account_p: [text('name_p', { required: true, unique: true }), picklist('industry_p'), lookup('parent_account_p', 'account_p'), lookup('owner_p', 'user_p'), text('description_p', { long: true }), objectType('otype_p'),
     { name: 'share_p', type: 'number', subtype: 'percentage', 'min-value': '0.00', 'max-value': '1.00' },
     { name: 'revenue_p', type: 'currency', subtype: 'currency' }, lookup('ccode_p', 'currency_p')],
   currency_p: [{ ...picklist('currency_code_p'), unique: true }],
-  contact_p: [text('first_name_p'), text('last_name_p', { required: true }), text('email_p', { unique: true }), lookup('account_p', 'account_p'), date('birthdate_p'), datetime('last_met_c'),
+  contact_p: [text('first_name_p'), text('last_name_p', { required: true }), email('email_p', { unique: true }), checkbox('do_not_call_p'), lookup('account_p', 'account_p'), date('birthdate_p'), datetime('last_met_c'),
     { name: 'phone_p', type: 'text', subtype: 'phone' }, { name: 'site_p', type: 'text', subtype: 'url', 'max-length': 20 },
     { name: 'mobile_phone_p', type: 'text', subtype: 'phone' }, { name: 'office_phone_p', type: 'text', subtype: 'phone' },
     { name: 'linkedin_profile_p', type: 'text', subtype: 'url', 'max-length': 120 }, { name: 'bio_p', type: 'text', subtype: 'long', 'max-length': 5 }],
@@ -1015,4 +1038,67 @@ test('preflight writes one test row per object, finds what the describe does not
   assert.match(report, /\| \(object\) \| refused whatever the row holds \| No free user licenses/)
   assert.match(report, /\| last_met_c \| stored differently than sent \| sent `2024-05-06T07:08:09\.100Z`, stored `2024-05-06T07:08:09\.000Z`/)
   assert.doesNotMatch(report, /ada@x\.com/, 'source values stay out of the committed report')
+})
+
+// ---- 26.4.2 write rules: lone contacts, keys, emails and checkboxes
+
+const posts = (inst, obj) => inst.calls.filter(c => c.method === 'POST' && c.route === `/data/${obj}`)
+
+test('a contact is never inserted in a batch of one while others load with it, and a lone one is noted', async t => {
+  const s = await setup(t)
+  s.src.records.person_c.push({ id_p: 'p4', ct_p: '2022-01-03T00:00:00.000Z', first_c: 'Di', last_c: 'Ng', email_c: 'di@x.com', company_c: null, born_c: null, met_c: null })
+  await s.ready()
+  const r = await s.run('load', s.ws, '--run', '--batch', '3')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.deepEqual(posts(s.tgt, 'contact_p').map(c => c.body.data.length), [2, 2], '3 + 1 is sent as 2 + 2')
+  assert.equal(s.tgt.records.contact_p.length, 4)
+
+  const one = await setup(t)
+  await one.ready([{ ...SETTLED[0], where: "email_c = 'ada@x.com'" }, SETTLED[1]])
+  const d = await one.run('load', one.ws)
+  assert.equal(d.status, 0, d.stdout + d.stderr)
+  assert.match(d.stdout, /note: person_c → contact_p: one record to insert, so it is written alone: .*owner/)
+  assert.match(readFileSync(join(one.ws, 'reports', 'plan.md'), 'utf8'), /## Notes\n\n- person_c → contact_p: one record to insert/)
+})
+
+test('a key two target records share is a failure, never an id', async t => {
+  const target = targetRecords()
+  target.contact_p = [
+    { id_p: 'k1', ct_p: '2025-01-01T00:00:00.000Z', last_name_p: 'Lee', email_p: 'ada@x.com' },
+    { id_p: 'k2', ct_p: '2025-01-01T00:00:01.000Z', last_name_p: 'Lee', email_p: 'ADA@x.com' }
+  ]
+  const s = await setup(t, { target })
+  await s.ready()
+  const r = await s.run('load', s.ws, '--run')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.ok(!lines(join(s.ws, 'idmap', 'person_c.jsonl')).some(l => l.s === 'p1'), 'p1 is mapped to no target record')
+  assert.equal(s.tgt.records.contact_p.length, 4, 'Bo and Cy inserted, Ada neither inserted nor matched')
+  assert.match(readFileSync(join(s.ws, 'reports', 'load.md'), 'utf8'), /\| person_c \| email_p \| more than one target record with this key \| 1 \|/)
+})
+
+test('emails match without case: the owner, the key, and a duplicate in the source', async t => {
+  const target = targetRecords()
+  target.user_p[0].email_p = 'A@X.com'
+  target.contact_p = [{ id_p: 'k1', ct_p: '2025-01-01T00:00:00.000Z', last_name_p: 'Lee', email_p: 'Ada@X.com' }]
+  const s = await setup(t, { target })
+  s.src.records.person_c.push({ id_p: 'p4', ct_p: '2022-01-03T00:00:00.000Z', first_c: 'Bo', last_c: 'Kim', email_c: 'BO@x.com', company_c: null, born_c: null, met_c: null })
+  await s.ready()
+  const r = await s.run('load', s.ws, '--run')
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.equal(byName(s.tgt, 'account_p', 'name_p', 'Acme').owner_p, 't1', 'a@x.com matches A@X.com')
+  assert.deepEqual(lines(join(s.ws, 'idmap', 'person_c.jsonl')).find(l => l.s === 'p1'), { s: 'p1', t: 'k1', m: 1 })
+  assert.equal(s.tgt.records.contact_p.filter(c => /^ada@x\.com$/i.test(c.email_p)).length, 1, 'Ada matched, not inserted again')
+  assert.deepEqual(lines(join(s.ws, 'errors', 'person_c.jsonl')).map(e => [e.id, e.errors[0].kind]), [['p4', 'duplicate key in the source']])
+})
+
+test('a checkbox is sent as a JSON boolean, and left out when blank', async t => {
+  const s = await setup(t)
+  await s.ready([{ ...SETTLED[0], fields: [...SETTLED[0].fields, { target: 'do_not_call_p', expr: "r.first_c === 'Ada' ? true : r.first_c === 'Bo' ? 'FALSE' : null" }] }, SETTLED[1]])
+  const r = await s.run('load', s.ws, '--run')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  const sent = Object.fromEntries(posts(s.tgt, 'contact_p').flatMap(c => c.body.data).map(d => [d.email_p, d]))
+  assert.equal(sent['ada@x.com'].do_not_call_p, true)
+  assert.equal(sent['bo@x.com'].do_not_call_p, false)
+  assert.ok(!('do_not_call_p' in sent['cy@x.com']), 'a checkbox refuses null: a blank one is not sent')
+  assert.equal(byName(s.tgt, 'contact_p', 'email_p', 'ada@x.com').do_not_call_p, true)
 })

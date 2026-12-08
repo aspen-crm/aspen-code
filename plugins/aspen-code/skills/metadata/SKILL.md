@@ -1,6 +1,6 @@
 ---
 name: metadata
-description: Use when authoring or changing Aspen metadata in metadata/custom/ (objects, fields, picklists, layouts, list views, tabs, tab collections, lifecycles, record types, or an extends overlay on a platform component) and validating it offline with aspen compile --metadata.
+description: Use when authoring or changing Aspen metadata in metadata/custom/ (objects, fields, picklists, layouts, list views, tabs, tab collections, record types, or an extends overlay on a platform component) and validating it offline with aspen compile --metadata.
 ---
 
 # Authoring metadata
@@ -44,8 +44,8 @@ instance directory's `AGENTS.md` owns paths and naming; the docs own each type's
      generator and run it again, never its output.
    - **An overlay's children** (a layout's `sections`, an object's `fields`): list only your new
      `_c` children, plus `{"extends": "<platform child>", …changes}` for a platform child you
-     change. Platform children merge in by themselves. Some child attributes are locked, such as
-     `active` on some platform layout sections.
+     change. Platform children merge in by themselves. Some child attributes are locked. A layout
+     section has no `active`; a layout's `active` is on the layout itself.
    - **A child that points at a field is `{name, field}`, and only `name` is namespaced.** `name`
      ends `_c`: a platform child copied in by `name` fails "does not match the expected namespace
      of custom", and `extends` works only on a child that exists ("extension for nonexistent
@@ -78,16 +78,19 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
 
 | For | Page |
 |---|---|
-| Naming, namespaces, the common attributes | `https://docs.aspencrm.ai/platform/introduction/components-overview` |
+| Naming, namespaces, the common attributes | `https://docs.aspencrm.ai/platform` |
 | Where a file goes, `name` vs `extends`, overlays | `…/platform/introduction/managing-component-files` |
 | Field types, subtypes and their attributes (lookups, polyids, currency, picklists) | `…/platform/component-types/field` |
-| Object, object type, picklist, layout, list view, tab, tab collection, lifecycle, … | `…/platform/component-types/<type>` (e.g. `list-view`, `tab-collection`) |
+| Object, object type, picklist, layout, list view, tab, tab collection, … | `…/platform/component-types/<type>` (e.g. `list-view`, `tab-collection`) |
 
 ## What the docs do not say
 
-- **Retire, never delete.** Set `"active": false` and keep the file. Dropping a deployed custom
-  child entry or deleting a deployed file fails check-in ("Child components cannot be dropped").
-  Leaving platform children out of an overlay doesn't drop them, and reordering is fine.
+- **Retire, never delete.** Dropping a deployed custom child entry or deleting a deployed file
+  fails check-in ("Child components cannot be dropped"). A tab, tab collection, layout, list view,
+  object type or picklist item retires with `"active": false`, file kept. An object, field,
+  list-view column, layout section, section field or collection entry has no `active` ("unknown
+  fields: active"): once deployed it stays. Leaving platform children out of an overlay doesn't
+  drop them, and reordering is fine.
 - **An object is reachable only with a layout, a list view, and a tab placed in a tab
   collection.** After creating one, check all exist.
 - **A new object with a layout, list view or tab needs `"uses-layouts": true`.** It defaults to
@@ -97,8 +100,9 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
 - **An overlay's custom children are the whole custom list.** A tab collection overlay (adding
   tabs to `crm_p`) must keep listing every custom tab already deployed (read them from
   `active/`). Its platform tabs are locked: add beside them.
-- **List-view filters have no date offsets.** `TODAY()` and `NOW()` exist; "next quarter" is a
-  static range someone must edit. Say so.
+- **List-view filters have no date offsets.** `TODAY` takes a time zone (`TODAY('gmt_p')`) and
+  compares only with a `date` field; `NOW()` only with a `datetime`. AQL has no arithmetic
+  (`TODAY('gmt_p') + 7` fails), so "next quarter" is a static range someone must edit. Say so.
 - **`number` bounds are decimal strings** (`"min-value": "0"`; a bare integer fails "expected a
   Decimal type"), and a `number` needs both ("missing field `max-value`"). On `currency` the
   bounds are optional, but the field is not alone:
@@ -108,12 +112,13 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
   fails "missing field `converted-amt`" or "references nonexistent field". Copy the pair from
   `metadata/platform/object_p/opportunity_p.json` (`amount_p`, `amountcc_p`); the converted field
   is system-managed and read-only on layouts.
-- **A layout must render every mode.** Each of `create`, `edit` and `view` needs at least one
-  active section, or the compile fails "Every render mode must be covered by at least one active
-  section, but no section renders in: view". A detail section without `render-modes` covers all
-  three; a related list, activity, attachment or people-role section covers only `view`; an
-  address section `edit` and `view`; a `custom_code` section only the modes it lists. A detail
-  section limited to `["create", "edit"]` needs a `view` section beside it.
+- **A layout must render every mode.** Each of `create`, `edit` and `view` needs a section that
+  renders in it, or the compile fails "Every render mode must be covered by at least one section,
+  but no section renders in: view". A detail section without `render-modes` covers all three; a
+  related list, activity, attachment or people-role section covers only `view`; an address section
+  `edit` and `view`; a `custom_code` section the record modes of the `layout_section_p` it names,
+  not its own `render-modes`. A detail section limited to `["create", "edit"]` needs a `view`
+  section beside it.
 - **A `checkbox` `default-value` is a JSON boolean** (`false`).
 - **`searchable: true` needs a search config**; default to `false`.
 - **A new field on an object with record types** must be listed in each of its `object_type_p`,

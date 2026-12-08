@@ -32,7 +32,7 @@ Reproduce and find the cause before any fix, routing on what the CLI actually pr
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `aspen compile --metadata` fails on components you never touched: "supplied active metadata failed validation; pending components were not validated" | Version skew: the CLI's validator is another release than the instance, so its own `active/` fails | `aspen doctor` → `instance.cli-matches-instance`; `aspenup update` installs the toolchain the instance serves. If aspenup says nothing is published for that release, tell the human; don't work around it |
+| `aspen compile --metadata` fails on components you never touched: "supplied active metadata failed validation; pending components were not validated" | Version skew: the CLI's validator is another release than the instance, so its own `active/` fails | `aspen doctor` → `instance.cli-matches-instance` or `toolchain.validator-matches-cli`; `aspenup update` installs the toolchain the instance serves. If aspenup says nothing is published for that release, tell the human; don't work around it |
 | Doctor: `configuration.record-matches-login`; `move`/`status` refuse | Logged in to another instance (one login at a time) | Tell the user it replaces the current login, then `getting-started` step 2 with this directory's URL |
 | `aspen login`: "Interactive login is not supported" | Run under an agent without the overrides | The `getting-started` step 2 shape. Never `--api-key` |
 | "Operation Save is not allowed: … currently being processed" on `save-package` | A previous package is still in flight | `aspen status`, then `build-and-deploy` step 4 with go-ahead |

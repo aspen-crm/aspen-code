@@ -79,7 +79,7 @@ class Stop extends Error {
   constructor (message, code = 2) { super(message); this.code = code }
 }
 
-// The App API version of the plugin's x-platform pin (xplatform.json `api`); 24.3 when it cannot be read.
+// The App API version the plugin pins (xplatform.json `api`); 24.3 when it cannot be read.
 function pinnedApi () {
   try {
     const api = JSON.parse(readFileSync(new URL('../../../xplatform.json', import.meta.url), 'utf8')).api
@@ -210,9 +210,11 @@ async function connect (conn, side) {
       return { status: res.status, json, text: scrub(text.slice(0, 300)) }
     }
   }
+  // A refused request answers 4xx or 5xx with `failures`. A describe batch answers 200, or 207 when
+  // an item failed: each `data` entry carries its own status.
   async function read (route, body, { partial = false } = {}) {
     const r = await send('POST', route, body)
-    if (r.status >= 400 || (r.json?.status === 'FAILURE' && !(partial && Array.isArray(r.json.data)))) {
+    if (r.status >= 400 || !r.json || (r.json.status === 'FAILURE' && !(partial && Array.isArray(r.json.data)))) {
       throw new Stop(`${side}: ${route} failed (HTTP ${r.status}): ${failureText(r.json) || r.text}`, 1)
     }
     return r.json
@@ -220,21 +222,23 @@ async function connect (conn, side) {
   const reader = {
     url: conn.url,
     read,
-    query: async (aql) => (await read('/data/query', { query: aql })).data ?? []
+    // The rows, keyed by column name, and whether more matched than the LIMIT returned.
+    query: async (aql) => { const r = await read('/data/query', { query: aql }); return Object.assign(r.rows ?? [], { hasMore: r.has_more === true }) }
   }
   return { reader, write: (method, object, rows) => send(method, `/data/${object}`, { data: rows }, { retry: false }), close: () => { fresh.stop(); return session.close() } }
 }
 
 // ---- describe: objects, fields and picklist values, normalized
 
-async function describeInstance ({ read }) {
-  const list = await read('/describe/identifiers/object_p', { filter: { active: true }, limit: 1000 })
-  if (list.overview?.has_more_rows) say('warning: more than 1000 objects; only the first 1000 were described')
+async function describeInstance ({ read, query }) {
+  const list = await read('/describe/identifiers/object_p', { max_results: 5000 })
+  if (list.has_more) say('warning: more than 5000 objects; only the first 5000 were described')
   const names = [...new Set((list.data ?? []).filter((d) => !d['object-type']).map((d) => d.name))]
   const variants = async (route, all) => {
     const out = {}
     for (const chunk of chunks(all, 50)) {
-      const r = await read(route, { data: chunk.map((name) => ({ name })), filter_inactive: route === '/describe/object_p' }, { partial: true })
+      // Only the picklist describe takes filter_inactive; the object describe refuses it.
+      const r = await read(route, { data: chunk.map((name) => ({ name })), ...(route === '/describe/picklist_p' ? { filter_inactive: true } : {}) }, { partial: true })
       for (const e of r.data ?? []) {
         const v = applied(e.status) ? r.supplemental?.variants?.[e['variant-index']] : null
         if (v) out[e.name] = v
@@ -279,7 +283,7 @@ async function describeInstance ({ read }) {
   }
   // A currency value needs the record's currency_p, so which codes have one decides what loads.
   const code = objects.currency_p && Object.keys(objects.currency_p.fields).find((n) => objects.currency_p.fields[n].unique && objects.currency_p.fields[n].picklist)
-  const currencies = code ? [...new Set((await read('/data/query', { query: `SELECT ${code} FROM currency_p LIMIT 1000` })).data?.map((r) => r[code]).filter(Boolean) ?? [])] : null
+  const currencies = code ? [...new Set((await query(`SELECT ${code} FROM currency_p LIMIT 1000`)).map((r) => r[code]).filter(Boolean))] : null
   return { objects, picklists, picklistItems, picklistsByParent: byParent(objects, picklistItems), currencies }
 }
 
@@ -467,7 +471,7 @@ export async function * pageAll (query, { object, select, where, pageSize = PAGE
       else { last = r.ct_p; tie = 1 }
       if (!seen.has(r.id_p)) { seen.add(r.id_p); yield r }
     }
-    if (rows.length < pageSize) return
+    if (rows.length < pageSize || rows.hasMore === false) return
     offset += rows.length
     if (offset > maxOffset) {
       // A new window from the latest created time. The rows already read at that time come back
@@ -518,7 +522,9 @@ export const TARGET_RULES = {
     normalize: { linkedin_profile_p: 'linkedin' },
     // A contact written alone takes the caller as its owner; a batch keeps the owner it is sent with.
     // Without an owner, a private contact can't be edited by anyone.
-    notes: { owner_p: 'A batch keeps this owner; a contact written alone (a batch of one) takes the person loading it as its owner instead' }
+    notes: { owner_p: 'A batch keeps this owner; a contact written alone (a batch of one) takes the person loading it as its owner instead' },
+    // So load never inserts a contact in a batch of one when there are more to insert.
+    alone: 'a contact inserted alone takes the person loading it as its owner, whatever owner_p says'
   }
 }
 
@@ -562,7 +568,16 @@ const NORMALIZERS = {
 }
 export const NORMALIZE = Object.keys(NORMALIZERS)
 
+// A checkbox takes a JSON boolean and refuses null: a blank one is left out of the row, so an
+// insert stores the field's default and an update keeps what the record holds. Every other value
+// is sent as a string, and null clears it.
+const CHECKED = { true: true, false: false, 1: true, 0: false, yes: true, no: false }
 function format (v, f) {
+  if (f?.type === 'checkbox') {
+    if (v === null || v === undefined || v === '') return { value: null, omit: true }
+    const b = typeof v === 'boolean' ? v : CHECKED[String(v).trim().toLowerCase()]
+    return b === undefined ? { error: 'not a checkbox value' } : { value: b }
+  }
   if (v === null || v === undefined) return { value: null }
   if (typeof v === 'boolean') return { value: String(v) }
   if (typeof v === 'number') return Number.isFinite(v) ? { value: String(v) } : { error: 'not a number' }
@@ -621,7 +636,7 @@ function convert (row, o, TO, lists, { resolve, extracted, refs, deferred, targe
     if (e.lookup && v != null) {
       if (isMatch(e)) {
         const r = refs[`${e.lookup.object}.${e.lookup.match}`]
-        const key = e.lookup.by === 'value' ? v : r.source?.[v]
+        const key = (r.fold ?? asIs)(e.lookup.by === 'value' ? v : r.source?.[v])
         const id = key == null ? undefined : r.target.get(key)
         if (id === AMBIGUOUS) {
           if (e.missing === 'null') { v = null; changed.push({ field: e.target, kind: `blank: more than one ${e.lookup.object} has that ${e.lookup.match}` }) }
@@ -638,6 +653,7 @@ function convert (row, o, TO, lists, { resolve, extracted, refs, deferred, targe
     }
     const out = format(v, f)
     if (out.error) { err(e.target, out.error, String(v)); continue }
+    if (out.omit) continue
     if (out.value != null && e.normalize) {
       const n = NORMALIZERS[e.normalize](out.value, f)
       if (n !== out.value) changed.push({ field: e.target, kind: n == null ? `blank: not convertible by normalize ${e.normalize}` : `normalized (${e.normalize})` })
@@ -711,17 +727,34 @@ function convert (row, o, TO, lists, { resolve, extracted, refs, deferred, targe
 
 // ---- load
 
+// An email matches without case: the same address in other capitals is the same person. An index
+// on an email field, and every value looked up in it, are lowercased.
+const asIs = (v) => v
+const folder = (f) => f?.subtype === 'email' ? (v) => typeof v === 'string' ? v.toLowerCase() : v : asIs
+
 // A value two records share names neither (user_p.email_p is not unique): it resolves to
 // AMBIGUOUS, never to whichever record the query returned first.
 const AMBIGUOUS = Symbol('ambiguous')
-async function indexBy (api, object, field) {
+async function indexBy (api, object, field, fold = asIs) {
   const map = new Map()
-  for await (const r of pageAll(api.query, { object, select: `id_p, ct_p, ${field}` })) if (r[field] != null) map.set(r[field], map.has(r[field]) ? AMBIGUOUS : r.id_p)
+  for await (const r of pageAll(api.query, { object, select: `id_p, ct_p, ${field}` })) {
+    const k = fold(r[field])
+    if (k != null) map.set(k, map.has(k) ? AMBIGUOUS : r.id_p)
+  }
   return map
 }
 
-async function writeBatches (write, method, object, items, size, done) {
-  for (const chunk of chunks(items, size)) {
+// Batches of at most `size`; with `paired`, none of a single row when there are more (100 + 1 is
+// sent as 99 + 2).
+function batches (items, size, paired) {
+  if (!paired || items.length < 2) return chunks(items, size)
+  const out = chunks(items, Math.max(3, size))
+  if (out.length > 1 && out.at(-1).length === 1) out.at(-1).unshift(out.at(-2).pop())
+  return out
+}
+
+async function writeBatches (write, method, object, items, size, done, { paired = false } = {}) {
+  for (const chunk of batches(items, size, paired)) {
     const r = await write(method, object, chunk.map((i) => i.values))
     const data = Array.isArray(r.json?.data) && r.json.data.length === chunk.length ? r.json.data : null
     if (!data) {
@@ -748,6 +781,7 @@ async function load (ws, m, tgt, { run, limit, batch }) {
   const files = (o) => ({ extract: ws.path('extract', `${o.source}.jsonl`), idmap: ws.path('idmap', `${o.source}.jsonl`), patched: ws.path('idmap', `${o.source}.patched.jsonl`), errors: ws.path('errors', `${o.source}.jsonl`) })
   const rows = {}; const extracted = {}; const idmaps = {}; const matched = {}; const planned = {}; const errors = {}; const stats = {}
   const changes = new Map() // "<object>\0<field>\0<what>" → rows: what normalize, truncate and distinctFrom did
+  const notes = [] // what the load does that the mapping does not say
   for (const { entry: o } of order) {
     if (!existsSync(files(o).extract)) throw new Stop(`no extract for ${o.source}; run extract first`)
     rows[o.source] = readLines(files(o).extract)
@@ -763,11 +797,15 @@ async function load (ws, m, tgt, { run, limit, batch }) {
   for (const ref of matchRefs(m)) {
     const file = ws.path('extract', 'match', `${ref.object}.${ref.match}.json`)
     if (ref.by !== 'value' && !existsSync(file)) throw new Stop(`the mapping matches ${ref.object} by ${ref.match}, which the extract lacks; run extract again`)
-    refs[`${ref.object}.${ref.match}`] = { ...ref, source: ref.by === 'value' ? null : readJson(file), target: await indexBy(tgt.reader, ref.object, ref.match) }
+    const fold = folder(T.objects[ref.object]?.fields[ref.match])
+    refs[`${ref.object}.${ref.match}`] = { ...ref, fold, source: ref.by === 'value' ? null : readJson(file), target: await indexBy(tgt.reader, ref.object, ref.match, fold) }
   }
   // A record this run inserts can be matched by the objects loaded after it (owners onto team members).
   const indexed = (o, values, id) => {
-    for (const r of Object.values(refs)) if (r.object === o.target && values[r.match] != null && !r.target.has(values[r.match])) r.target.set(values[r.match], id)
+    for (const r of Object.values(refs)) {
+      const k = r.fold(values[r.match])
+      if (r.object === o.target && k != null && !r.target.has(k)) r.target.set(k, id)
+    }
   }
   const resolveId = (objs, id) => {
     for (const x of objs) {
@@ -787,7 +825,8 @@ async function load (ws, m, tgt, { run, limit, batch }) {
     const o = step.entry
     const TO = T.objects[o.target]
     const st = stats[o.source]
-    const existing = o.key ? await indexBy(tgt.reader, o.target, keyField(o)) : null
+    const keyFold = folder(TO.fields[keyField(o)])
+    const existing = o.key ? await indexBy(tgt.reader, o.target, keyField(o), keyFold) : null
     const ctx = { resolve: resolveId, extracted, refs, deferred: step.deferred, targetOf }
     const inserts = []; const updates = []; const keys = new Set()
     for (const row of rows[o.source]) {
@@ -801,7 +840,8 @@ async function load (ws, m, tgt, { run, limit, batch }) {
       }
       if (c.errors.length) { fail(o, row.id_p, c.errors); continue }
       if (c.wait) { st.waiting++; continue }
-      const kv = o.key ? keyValue(o, c.values) : null
+      const kv = o.key ? keyFold(keyValue(o, c.values)) : null
+      if (kv != null && existing.get(kv) === AMBIGUOUS) { fail(o, row.id_p, { field: keyField(o), kind: 'more than one target record with this key', detail: `${o.target} records share ${keyField(o)} = ${kv}` }); continue }
       if (kv != null && existing.has(kv)) {
         st.matched++
         if (run) remember(o, row.id_p, existing.get(kv), true)
@@ -814,6 +854,8 @@ async function load (ws, m, tgt, { run, limit, batch }) {
       if (limit != null && !whole.has(o.source) && inserts.length >= limit) { st.held++; continue }
       inserts.push({ row, values: c.values })
     }
+    const alone = TARGET_RULES[o.target]?.alone
+    if (alone && inserts.length === 1) notes.push(`${o.source} → ${o.target}: one record to insert, so it is written alone: ${alone}`)
     if (!run) {
       for (const i of inserts) { planned[o.source].add(i.row.id_p); indexed(o, i.values, PLANNED) }
       st.inserted = inserts.length
@@ -822,7 +864,7 @@ async function load (ws, m, tgt, { run, limit, batch }) {
     }
     await writeBatches(tgt.write, 'POST', o.target, inserts, batch, (i, id, e) => {
       if (id) { st.inserted++; remember(o, i.row.id_p, id, false); indexed(o, i.values, id) } else fail(o, i.row.id_p, e)
-    })
+    }, { paired: !!alone })
     await writeBatches(tgt.write, 'PATCH', o.target, updates, batch, (i, id, e) => {
       if (id) st.updated++; else fail(o, i.row.id_p, e)
     })
@@ -875,7 +917,8 @@ async function load (ws, m, tgt, { run, limit, batch }) {
   }
   const accepted = accepting(m)(failedRows)
   for (const [source, ids] of accepted.ids) stats[source].accepted = ids.size
-  const report = loadReport(m, order, stats, failedRows, { run, limit, changes, accepted, whole })
+  for (const n of notes) say(`note: ${n}`)
+  const report = loadReport(m, order, stats, failedRows, { run, limit, changes, accepted, whole, notes })
   writeText(ws.path('reports', run ? 'load.md' : 'plan.md'), report)
   const total = (k) => Object.values(stats).reduce((n, s) => n + s[k], 0)
   const incomplete = limit == null && (total('waiting') > 0 || total('pending') > 0)
@@ -883,7 +926,7 @@ async function load (ws, m, tgt, { run, limit, batch }) {
   return total('failed') > total('accepted') || incomplete ? 1 : 0
 }
 
-function loadReport (m, order, stats, failedRows, { run, limit, changes = new Map(), accepted, whole = new Set() }) {
+function loadReport (m, order, stats, failedRows, { run, limit, changes = new Map(), accepted, whole = new Set(), notes = [] }) {
   const lines = [
     run ? '# Load' : '# Migration plan (dry run)', '',
     `Source: ${m.source.url}  `, `Target: ${m.target.url}  `, `Run: ${new Date().toISOString()}${limit != null ? ` (pilot: at most ${limit} new records per object)` : ''}`, '',
@@ -897,6 +940,7 @@ function loadReport (m, order, stats, failedRows, { run, limit, changes = new Ma
   lines.push('', 'Waiting: the record points to a parent that is not loaded yet; it loads on a later run, once the parent does. Held: over `--limit`. Accepted: failed rows that `accept` in mapping.json leaves out.')
   const wholes = order.filter(({ entry: o }) => whole.has(o.source))
   if (wholes.length) lines.push('', `Loaded whole in this pilot, because other objects match their records by a field: ${wholes.map(({ entry: o }) => `${o.source} → ${o.target}`).join(', ')}.`)
+  if (notes.length) lines.push('', '## Notes', '', ...notes.map((n) => `- ${n}`))
   const second = order.filter((s) => s.deferred.size)
   if (second.length) {
     lines.push('', '## Filled by the second pass', '')
@@ -957,7 +1001,8 @@ async function verify (ws, m, tgt, { sample }) {
   }
   const refs = {}
   for (const ref of matchRefs(m)) {
-    refs[`${ref.object}.${ref.match}`] = { source: ref.by === 'value' ? null : readJson(ws.path('extract', 'match', `${ref.object}.${ref.match}.json`)), target: await indexBy(tgt.reader, ref.object, ref.match) }
+    const fold = folder(T.objects[ref.object]?.fields[ref.match])
+    refs[`${ref.object}.${ref.match}`] = { fold, source: ref.by === 'value' ? null : readJson(ws.path('extract', 'match', `${ref.object}.${ref.match}.json`)), target: await indexBy(tgt.reader, ref.object, ref.match, fold) }
   }
   // A row the last load failed in a way `accept` leaves out is not counted as missing.
   const accepted = accepting(m)(new Map(order.map(({ entry: o }) => [o.source, new Map(readLines(ws.path('errors', `${o.source}.jsonl`)).map((r) => [r.id, r.errors ?? []]))])))
@@ -1060,7 +1105,7 @@ function synthetic (f, tag, row, object, name, T) {
     if (f.minValue != null && Number(f.minValue) > n) n = Number(f.minValue)
     return String(n)
   }
-  if (f.type === 'checkbox') return 'false'
+  if (f.type === 'checkbox') return false
   if (f.type === 'date') return new Date().toISOString().slice(0, 10)
   if (f.type === 'datetime') return new Date().toISOString()
   if (f.type === 'picklist' && f.picklist) {

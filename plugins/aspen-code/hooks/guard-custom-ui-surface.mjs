@@ -24,7 +24,7 @@ import { readFileSync } from 'node:fs'
 
 /** The files that can declare a surface, at their paths in an instance directory. */
 const UI_DESCRIPTOR = /(^|[/\\])typescript[/\\]aspen\.client\.json$/
-const TAB = /(^|[/\\])metadata[/\\]custom[/\\]tab_p[/\\][^/\\]+\.json$/
+const TAB = /(^|[/\\])metadata[/\\]custom[/\\](object_p[/\\])?tab_p[/\\][^/\\]+\.json$/
 const LAYOUT = /(^|[/\\])metadata[/\\]custom[/\\]object_p[/\\]layout_p[/\\][^/\\]+\.json$/
 
 export const watched = (path        ) =>
@@ -43,17 +43,12 @@ export function surfacesIn (path        , source        ) {
   const found = new Set        ()
 
   if (UI_DESCRIPTOR.test(path)) {
-    // A route without a `name` is known by its path.
+    // An entry is `{ module, export, name }`; its path and object are in the entry module.
     for (const route of doc.routing?.routes ?? []) {
-      if (!route || !live(route)) continue
-      if (route.name) found.add(`route \`${route.name}\` (${route.path ?? 'no path'})`)
-      else if (route.path) found.add(`route \`${route.path}\``)
+      if (route?.name) found.add(`route \`${route.name}\` (\`${route.module ?? '?'}\`)`)
     }
     for (const section of doc.layout?.sections ?? []) {
-      if (section?.name && live(section)) {
-        const on = section['allowed-objects']?.join(', ')
-        found.add(`layout section \`${section.name}\`${on ? ` on ${on}` : ''}`)
-      }
+      if (section?.name) found.add(`layout section \`${section.name}\` (\`${section.module ?? '?'}\`)`)
     }
   }
 

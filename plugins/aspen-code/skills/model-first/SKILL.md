@@ -10,7 +10,7 @@ file: metadata can't be deleted yet, so a piece built in the wrong tier stays, a
 authoring the skipped model *and* rewriting whatever read the old shape.
 
 ```
-1  metadata   objects, fields, picklists, lifecycles, layouts, list views, tabs
+1  metadata   objects, fields, picklists, layouts, list views, tabs
 2  trigger    Rust in rust/ for derivation, validation, cascade
 3  UI         TypeScript page or layout section
 ```
@@ -35,7 +35,7 @@ The first yes decides. People name the screen they imagine ("dashboard", "page")
 |---|---|---|
 | 1 | A **noun** the business talks about? | An object, or a field on one that exists (`lean-data-model`) |
 | 2 | A **derived number** (total, rollup, score, health, remaining, %)? | A stored field, maintained by a trigger on its inputs |
-| 3 | A **set of states** a record moves through (draft, review, approved, active, expired, closed)? | A `lifecycle_p` |
+| 3 | A **set of states** a record moves through (draft, review, approved, active, expired, closed)? | A picklist field, plus a before-update trigger that rejects a move not in its allowed transitions |
 | 4 | A **rule** about what may be saved? | A before-trigger that rejects the failing row (`server-code`) |
 | 5 | A **list of records, or one record's fields**? | `list_view_p` + `layout_p` + `tab_p` in a `tab_collection_p` |
 | 6 | None of these | Tier 3, with the reason in the table |
@@ -44,9 +44,9 @@ Why the default holds:
 
 - A derived number computed in a page can't be listed, filtered, sorted, reported on, read by a
   trigger or seen by the runtime MCP, and the next surface that needs it reimplements it.
-- A picklist plus Rust comparing old and new has no allowed transitions, initial or terminal state,
-  and nothing the UI renders as a flow. `lifecycle_p` declares all of them (`state-type` `initial_p`
-  or `complete_p`).
+- A state flow lives in the trigger, not the picklist: it compares old and new against a table of
+  allowed transitions (and the initial state on insert). A trigger that checks only the new value
+  lets any state jump to any other.
 - A page is one write path of several: the data API, the runtime MCP, bulk loads and other triggers
   bypass any check in it.
 - Rule evaluation, assignment, scoring or allocation in the browser runs only while someone has the

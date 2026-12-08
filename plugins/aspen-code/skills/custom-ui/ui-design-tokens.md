@@ -12,9 +12,9 @@ shared control for each counterpart below, then read its family's `.d.ts`
 
 | Meaning | Control and token families |
 | --- | --- |
-| Record reference | Lookup (`--ap-comp-typeahead-*`), the record id kept apart from the display text; never a `<select>`, `<datalist>` or free-text id ([controls.md](controls.md#lookup--a-record-reference)). |
-| Picklist or fixed choice | Select (`--ap-comp-select-*`, options `--ap-comp-menubase-*`); never a native `<select>`, whose menu no stylesheet reaches ([controls.md](controls.md#select--a-picklist-or-fixed-choice)). |
-| Date | Date picker (`--ap-comp-datepicker-*` with `--ap-comp-datemenu-*`, `--ap-comp-calendar-*`, `--ap-comp-datecell-*`); never `<input type="date">` ([controls.md](controls.md#date--a-date-field)). |
+| Record reference | Lookup (`--ap-comp-typeahead-*`), the record id kept apart from the display text; never a `<select>`, `<datalist>` or free-text id ([controls.md](controls.md#lookup-for-a-record-reference)). |
+| Picklist or fixed choice | Select (`--ap-comp-select-*`, options `--ap-comp-menubase-*`); never a native `<select>`, whose menu no stylesheet reaches ([controls.md](controls.md#select-for-a-picklist-or-fixed-choice)). |
+| Date | Date picker (`--ap-comp-datepicker-*` with `--ap-comp-datemenu-*`, `--ap-comp-calendar-*`, `--ap-comp-datecell-*`); never `<input type="date">` ([controls.md](controls.md#date-for-a-date-field)). |
 | Date range, date and time, time | `--ap-comp-daterange-*`, `--ap-comp-datetimepicker-*`, `--ap-comp-timepicker-*`, built the same way; never a native date or time input. |
 | Text / numeric value | `--ap-comp-textinput-*` / `--ap-comp-numberinput-*`, with numeric input semantics for numbers. |
 | Record navigation | Link (`--ap-comp-link-*`) and the SDK navigation helper. |
@@ -63,8 +63,9 @@ reference, name what is unchecked in the user's hand-off.
 
 ## Token rules
 
-- **The per-role font-family tokens** (`--ap-sem-font-family-body-bold`, `-heading-1` and the
-  rest) are internal: never reference them. `--ap-sem-font-family-body` is the public one.
+- **One family token.** House convention: set `font-family` from `--ap-sem-font-family-body`,
+  and take weight from the role's `--ap-sem-font-weight-*`, rather than the per-role
+  `--ap-sem-font-family-*` tokens (`-body-bold`, `-heading-1` and the rest).
 - **There is no monospace token.** A code block or an id column takes its own
   `ui-monospace, SFMono-Regular, Menlo, monospace` stack, the one font-family hardcode the guard
   does not flag.
@@ -94,15 +95,19 @@ Aspen's design system reaches custom UI as CSS custom properties, referenced wit
   (`dist/tokens.css`) and typed modules generated from it; the platform injects the snapshot into
   the page's shadow root, and no other platform CSS reaches it, utility classes and resets
   included. A name is real when the installed SDK defines it.
-- **Never hardcode a hex color, size or shadow** on a property the system publishes a token for:
-  color, spacing, radius, border width, the type scale, elevation. Page dimensions, grid tracks,
+- **Never hardcode a color, size or shadow** on a property the system publishes a token for:
+  color, spacing, radius, border width, the type scale, elevation. The checks flag a hex, a color
+  function or a CSS color name (`red`, `white`) on a color property, and a px, rem, em or pt
+  length (not zero) on spacing, radius, border width, font size and line height; `transparent`,
+  `currentColor`, percentages and unitless line heights pass. Page dimensions, grid tracks,
   `background-size`, positional offsets and `calc()` over a variable need no token. For a governed
   value with no right token, keep it and write `aspen-token-exempt: <reason>` in a comment on that
   line or the line above.
 - **Themes and breakpoints are automatic:** color tokens carry light and dark values, and spacing
   and type tokens tighten at tablet and phone widths.
-- **No fallback values** in new code (`var(--ap-sem-color-text-primary, #11171d)`): the build and
-  the typed modules catch a wrong name.
+- **No fallback values** (`var(--ap-sem-color-text-primary, #11171d)`): the build and the typed
+  modules catch a wrong name. With no SDK installed, run `npm install` in `typescript/` rather
+  than writing fallbacks.
 - **Rebuilding an Aspen component? Take its component tokens. Building something new? Compose
   from the semantic layer.** A table beside Aspen's list views takes
   `--ap-comp-cell-content-padding-x/y`, `--ap-comp-cell-border-bottom-color`,

@@ -71,7 +71,8 @@ $env:ASPEN_INTERACTIVE='1'; aspen login -i https://<host>/<domain>/<instance> --
 - **No browser opened:** give the user the "Open this URL to log in…" URL it printed; it holds no
   secret.
 - **"Login succeeded"** ends it; the token went to the OS keyring. Don't add `--debug`.
-- **No keyring** (headless Linux): it fails rather than ask about a file. Have the user run
+- **No keyring** (headless Linux): `--credential-store keyring` makes it fail rather than offer
+  the credentials file. Have the user run
   `aspen login -i <url>` in their own terminal, where the CLI can ask them.
 - **Denied or timed out:** say so and offer to run it again.
 

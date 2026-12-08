@@ -55,7 +55,7 @@ more rows than its `max` covers none, and the report says so: more failed than t
 
 | Form | Value written |
 |---|---|
-| `"from": "f"` | The source field's value, converted to the string the API expects. |
+| `"from": "f"` | The source field's value, converted to what the API expects (a string; a boolean for a checkbox). |
 | `"value": "imported_c"` | A constant. `null` leaves the field blank. |
 | `"from": "f", "map": {…}` | The source value looked up in the table. A value missing from the table is an error unless `default` is set (`null` is allowed). |
 | `"from": "f", "lookup": "obj"` | The target id of the record migrated from `obj`, read from the id map. `obj` must be in this mapping. |
@@ -80,7 +80,8 @@ Other keys on a field entry:
 
 ## What `load` does with values
 
-- Every value is sent as a string. Numbers and booleans are converted; `null` clears the field.
+- A checkbox value is sent as a JSON boolean, never `null`. Every other value is sent as a
+  string: numbers and booleans are converted; `null` clears the field.
 - Datetimes are sent as `YYYY-MM-DDTHH:MM:SS.mmmZ`. Dates are sent as `YYYY-MM-DD`.
 - A lookup that points to a record in the same object, or to an object loaded later, is left
   blank on insert and filled in by a second pass.

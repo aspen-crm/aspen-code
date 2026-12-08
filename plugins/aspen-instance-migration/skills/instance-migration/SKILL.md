@@ -30,9 +30,13 @@ When you call the API yourself, to explore or to check a failure the script repo
   other body returns 422. The fields are not on the returned record: follow its `variant-index`
   into `supplemental.variants[]`. Pass `object-type` to see the fields a write of that type is
   checked against.
-- **Read `status` before `data`.** A failed request (a `SELECT` with no `LIMIT`) comes back HTTP
-  200 with `status: FAILURE`, `failures` and no `data`; a 500 has `failures` and no `data` too.
-- **A write returns the new id as `id`; a query returns the columns you selected** (`id_p`).
+- **A refused request answers 4xx or 5xx with only `failures`** (a `SELECT` with no `LIMIT`, an
+  unknown key in the body). A describe or a write batch answers 200 when every item succeeded and
+  207 when one failed or warned: read each `data` entry's own `status`.
+- **A write returns the new id as `id`; a query returns `{columns, rows, has_more}`**, each row
+  keyed by the column you selected (`id_p`). `has_more` says more rows matched than `LIMIT`
+  returned. `POST /describe/identifiers/object_p` takes `max_results` (up to 5000) and answers
+  `{data, has_more}`; only `/describe/picklist_p` takes `filter_inactive`.
 - **Batch items succeed or fail on their own**; the batch rolls back only when a trigger errors or
   an insert breaks a unique constraint.
 - **Triggers create records too.** Aspen derives a `contact_role_p` (with `role_p` blank) from

@@ -5,8 +5,9 @@ description: Use before creating an object, field, picklist, record type, tab or
 
 # Earn the component
 
-A component can't be deleted yet: a mistake is retired with `"active": false` and stays in the
-model and in everyone's way. So decide whether it should exist before the first file. The usual
+A component can't be deleted yet, and an object or field can't even be retired (it has no
+`active`): a mistake stays in the model and in everyone's way. So decide whether it should exist
+before the first file. The usual
 miss is a well-built "deal" object, with layout, list view and tab, on an instance that already
 has `opportunity_p`.
 
@@ -23,7 +24,8 @@ Answer them before authoring.
    records that outlive the parent: a field. "Like X but for Y" is usually X plus a field, or an
    `object_type_p` of X with its own layout. A `locked` platform object takes neither, a
    `limited` one no custom object type ([platform-objects.md](platform-objects.md) lists each
-   object's Extensibility).
+   object's Extensibility). A new field on a platform object either compiles or fails "is
+   locked"; then it goes on a custom object.
 3. **A picklist, or a checkbox?** Two values is a `checkbox`: no items to sync, no parent-scoping,
    reads as yes/no in every list. A picklist earns its place when the set can grow.
 4. **Who opens it weekly, in what role?** "Sales ops, at month end" is an answer; "users" is not.

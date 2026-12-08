@@ -46,7 +46,7 @@ more rows than its `max` covers none, and the report says so: more failed than t
 | Key | Meaning |
 |---|---|
 | `source`, `target` | Object names on each instance. |
-| `key` | Optional. A **target** field that identifies the same record on both sides, such as an email or a name. `load` looks up target records by it, so a record that already exists is matched rather than inserted twice. Without a key, only the id map stops duplicates. Or a platform uniqueness key over fields the entry writes, `{"field": "contact_role_chk_p", "of": ["contact_p", "what_p"]}`: it matches the record whose `contact_role_chk_p` is `<contact id>\|<what id>`, such as one a trigger derived. |
+| `key` | Optional. A **target** field that identifies the same record on both sides, such as an email or a name. `load` looks up target records by it, so a record that already exists is matched rather than inserted twice; a value two target records share fails the row instead of matching either. An email key matches without case. Without a key, only the id map stops duplicates. Or a platform uniqueness key over fields the entry writes, `{"field": "contact_role_chk_p", "of": ["contact_p", "what_p"]}`: it matches the record whose `contact_role_chk_p` is `<contact id>\|<what id>`, such as one a trigger derived. |
 | `onMatch` | `skip` (default) leaves a matched target record as it is. `update` writes the mapped fields onto it, and onto records already loaded, on every run. |
 | `where` | Optional. An AQL condition on the source (see the AQL reference in `aspen-docs`), added to every extract query. |
 | `fields` | One entry per target field written, plus one `drop` entry per source field left out on purpose. |
@@ -80,7 +80,14 @@ Other keys on a field entry:
 
 ## What `load` does with values
 
-- Every value is sent as a string. Numbers and booleans are converted; `null` clears the field.
+- Every value is sent as a string, except a checkbox: `true` or `false` as a JSON boolean (from a
+  boolean, or `"true"`/`"false"`, `1`/`0`, `"yes"`/`"no"`). Numbers are converted; `null` clears
+  the field. A checkbox refuses `null`: a blank one is left out of the row, so an insert stores
+  its default and an update keeps its value.
+- Emails are compared without case: a key, a match lookup and the duplicate-key check.
+- A `contact_p` inserted alone takes the person loading it as its owner, whatever `owner_p` says;
+  `load` never sends a batch of one while more contacts load, and the plan notes it when there is
+  only one.
 - Datetimes are sent as `YYYY-MM-DDTHH:MM:SS.mmmZ`. Dates are sent as `YYYY-MM-DD`.
 - A lookup that points to a record in the same object, or to an object loaded later, is left
   blank on insert and filled in by a second pass.

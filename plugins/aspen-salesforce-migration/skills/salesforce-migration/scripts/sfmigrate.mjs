@@ -513,8 +513,11 @@ const OBJECT_NOTES = {
   Quote: 'Aspen does not compute quote totals: load the subtotal, tax and amount as data.',
   QuoteLineItem: 'Aspen does not compute line totals: load TotalPrice (line_total_p) and the prices as data.',
   CampaignMember: 'A member names a contact (ContactId), or an email or phone Aspen matches to one. LeadId has no target: a lead member carries only its email, phone and name.',
-  Period: 'close_period_p is "a named, dated period in the company calendar". Aspen generates the quarters and months only for a year that starts in January: for any other year, migrate the quarters and months too.'
+  Period: 'close_period_p is "a named, dated period in the company calendar". Aspen generates the quarters and months of a full year that starts on the 1st of a month, and refuses such a year while one of its quarters or months is already saved: only years are extracted (where). For a year that starts on any other day, migrate its quarters and months too (widen where).'
 }
+
+// Proposed extract filters, keyed by the Salesforce object.
+const OBJECT_WHERE = { Period: "Type = 'Year'" }
 
 // Objects Aspen derives itself. Loading them duplicates or fights the trigger that writes them.
 const DERIVED = {
@@ -652,7 +655,7 @@ function draftObject (ws, name, src, tgt, migrating, fill) {
   const root = T && nested && Object.hasOwn(ACTIVITY_ROOTS, name) && ['task', 'meeting'].includes(bare(target)) ? ACTIVITY_ROOTS[name] : null
   // A relation whose activity holds no child rows has nowhere to land.
   const flat = T && !nested && Object.hasOwn(PARTICIPANTS, name) && bare(target) === PARTICIPANTS[name].target ? PARTICIPANTS[name] : null
-  const where = junction?.where ?? part?.where
+  const where = junction?.where ?? part?.where ?? (T && Object.hasOwn(OBJECT_WHERE, name) ? OBJECT_WHERE[name] : null)
   if (where) entry.where = where
   const note = junction?.note ?? part?.note ?? (Object.hasOwn(OBJECT_NOTES, name) ? OBJECT_NOTES[name] : null)
   if (note) entry.note = note
@@ -678,6 +681,7 @@ function draftObject (ws, name, src, tgt, migrating, fill) {
   const rows = []
   const fields = []
   const dependent = []
+  const held = [] // todos that settling a picklist must not clear
 
   for (const [fname, f] of Object.entries(S.fields)) {
     const [gap, how] = gapOf(f)
@@ -749,10 +753,29 @@ function draftObject (ws, name, src, tgt, migrating, fill) {
     // It matched a target field. Now the mismatch, if any, is worth the user's time.
     const e = { target: tname, from: fname }
     row.decision = 'map'
-    if (gap && !member) {
+    if (f.sf.type === 'multipicklist' && tf.picklist) {
+      // Salesforce joins a multi-select's values with ";". The proposal keeps the first one listed,
+      // so only first values need a target item.
+      const c = used(fname)
+      const counts = c ? Object.entries(c).reduce((a, [v, n]) => { const one = String(v).split(';')[0]; a[one] = (a[one] ?? 0) + n; return a }, {}) : null
+      const values = counts ? Object.keys(counts).sort((a, b) => counts[b] - counts[a]) : src.picklists[f.picklist] ?? []
+      delete e.from
+      e.expr = `r.${fname} == null ? null : String(r.${fname}).split(';')[0]`
+      settlePicklist(e, row, values, tgt, tf, null, counts)
+      if (tf.dependsOn) dependent.push({ e, row, values, counts, tf, key: `${target}.${tname}` })
+      held.push({ e, row, gap, todo: `multi-select picklist: ${fname} holds several values joined by ";", and ${tname} holds one. Proposed: the first one listed ("expr"), through "map". Keep that, or drop ${fname}.` })
+    } else if (gap && !member) {
       row.note = how
       row.decision = 'todo'
       e.todo = `${gap}: ${how} Proposed target: ${tname}.`
+    } else if (forced[fname] === 'role' && refs.length === 1 && tf.picklist) {
+      // A role held as a record (CaseTeamRole): its name is what a picklist item can match.
+      const rel = f.sf.relationshipName ?? fname.replace(/Id$/, '')
+      const names = (tgt.picklistItems?.[tf.picklist] ?? []).map((i) => i.name)
+      e.from = `${rel}.Name`
+      e.map = {}
+      if (tf.dependsOn) dependent.push({ e, row, values: [], counts: null, tf, key: `${target}.${tname}` })
+      held.push({ e, row, gap: 'role record', todo: `${fname} names a ${refs[0]} record and ${tname} is a picklist: the role's name (${rel}.Name) is extracted. Add each role name to "map" (${names.slice(0, 12).join(', ')}${names.length > 12 ? ', ...' : ''}), or drop it.` })
     } else if (refs.length === 1) {
       const to = refs[0]
       if (migrating.has(to)) {
@@ -854,6 +877,19 @@ function draftObject (ws, name, src, tgt, migrating, fill) {
       return r
     })
     rows.splice(rows.indexOf(d.row), 1, ...each)
+  }
+  for (const h of held) {
+    h.e.todo = h.e.todo ? `${h.todo} Then: ${h.e.todo}` : h.todo
+    Object.assign(h.row, { gap: h.gap, decision: 'todo', confidence: 'close', note: h.todo })
+  }
+
+  // task_p names a person (who_p) or a record (what_p), never both: Aspen refuses a task with both.
+  const who = T && bare(target) === 'task' ? fields.find((x) => x.target === named('who') && x.from === 'WhoId' && !x.drop && !x.todo) : null
+  if (who && fields.some((x) => x.target === named('what') && x.from === 'WhatId' && !x.drop)) {
+    const why = `${target} names ${who.target} or ${named('what')}, never both, and Aspen refuses a task with both. Proposed: keep WhatId and leave ${who.target} blank on those tasks ("expr": "r.WhatId ? null : r.WhoId"), or drop WhoId or WhatId.`
+    who.todo = why
+    const row = rows.find((r) => r.target === who.target)
+    if (row) Object.assign(row, { gap: 'who or what', decision: 'todo', note: why })
   }
 
   // Aspen gives any object with a currency field a ccode_p, a lookup to currency_p, and refuses a

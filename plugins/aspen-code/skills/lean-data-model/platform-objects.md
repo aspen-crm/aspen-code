@@ -44,7 +44,8 @@ The catalog leaves out the hidden objects only the platform writes (stage histor
 the contact merge audit, Miner sync state, onboarding steps and the process log), since no
 builder writes or extends them.
 
-Extensibility is the object's `extensibility` (`full` when absent);
+Extensibility is the object's `extensibility` (`full` when absent): whether it takes an overlay
+and a custom object type, not whether it takes a new field.
 [platform-overlays.md](../metadata/platform-overlays.md) says what each value allows.
 
 | Object | Label | Extensibility |
@@ -92,11 +93,11 @@ Extensibility is the object's `extensibility` (`full` when absent);
 
 ## Before adding a field to one
 
-A platform object is usually the right place for a new field, and needs no new component. Check
-its Extensibility above and its `locks` in `metadata/platform/object_p/<object>.json`
-([platform-overlays.md](../metadata/platform-overlays.md)) before planning on it. A field on an
-object with object types must also be listed on each of them. A platform object's own entries
-can't be overridden beyond what `locks` opens.
+A platform object is usually the right place for a new field, and needs no new component. Plan
+it there and compile: it either compiles or fails "is locked", and then the field goes on a
+custom object ([platform-overlays.md](../metadata/platform-overlays.md)). A field on an object
+with object types must also be listed on each of them. A platform object's own entries can't be
+overridden beyond what its `locks` open.
 
 Two traps worth knowing before you extend one:
 

@@ -11,7 +11,9 @@ half; the Aspen half is `scripts/migrate.mjs`, the `instance-migration` loader. 
 which objects move and settles every mapping question; the scripts do everything else. Loaded
 records can be deleted (`DELETE /api/v24.3/data/<object>` with `{"data": [{"id_p": …}]}`, on an
 object whose describe says `deletable: true`), only as a separate step the user asks for and
-approves; new objects and fields can't be deleted yet.
+approves; new objects and fields can't be deleted yet. Contacts go through
+`POST /api/v24.3/crm/remove/contact_p` instead: one per call, unless the caller is the app user
+(up to 500); a contact other records still point at is kept as Inactive.
 
 ```sh
 SF="<this skill's dir>/scripts/sfmigrate.mjs"
@@ -127,18 +129,18 @@ deleted yet. Only a field that **matched a target field and still does not fit**
 | A field matched through the synonym table (`Description` → `about_p`) | Mapped, `close`, with `matched by synonym` in the report. |
 | A lookup to an object in the same migration | `"lookup": "<SFDC object>"`, resolved through the id map. |
 | A Salesforce reference onto an Aspen polyid (`customer_p`, `what_p`, `who_p`, `owner_p`) | The id through the id map, or a User by email, with the companion (`whaton_p`…) as `"objectOf"`. The objects it may hold come from the target's `allowed-objects`/`included-polyids`; a row pointing at one it can't hold (a Lead in `who_p`) carries blank. Nothing it points at can land (no user or team member to match by email): dropped. `Opportunity.AccountId` is `customer_p`. |
-| `AccountContactRelation`, `OpportunityContactRole`, `CaseContactRole` | `contact_role_p`, never `contact_rel_p` (a team member's relationship strength with a contact). The parent fills `what_p`, `Roles`/`Role` is proposed for `role_p`. Keyed on `contact_role_chk_p` over `contact_p` and `what_p`, so a role Aspen's triggers already derived (a primary account or contact, an opportunity's customer, a case's contact) is matched, not inserted twice. `AccountContactRelation` extracts only `IsDirect = false`. |
-| `AccountTeamMember`, `OpportunityTeamMember`, `CaseTeamMember` | `team_role_p`: the User matched to `team_p` by email, the parent in `what_p`, keyed on `team_role_chk_p` (the owner's row is already derived). `CaseTeamMember` extracts only users; a case's contacts are `CaseContactRole`. |
+| `AccountContactRelation`, `OpportunityContactRole`, `CaseContactRole` | `contact_role_p`, never `contact_rel_p` (a team member's relationship strength with a contact). The parent fills `what_p`, `Roles`/`Role` is proposed for `role_p`; `Roles` is a multi-select, so the proposal keeps its first value (a todo). Keyed on `contact_role_chk_p` over `contact_p` and `what_p`, so a role Aspen's triggers already derived (a primary account or contact, an opportunity's customer, a case's contact) is matched, not inserted twice. `AccountContactRelation` extracts only `IsDirect = false`. |
+| `AccountTeamMember`, `OpportunityTeamMember`, `CaseTeamMember` | `team_role_p`: the User matched to `team_p` by email, the parent in `what_p`, keyed on `team_role_chk_p` (the owner's row is already derived). `CaseTeamMember` extracts only users; a case's contacts are `CaseContactRole`. Its `TeamRoleId` is a record: the role's name (`TeamRole.Name`) is mapped onto `role_p`, a todo. |
 | `Event` and `EventRelation` | `meeting_p`. The meeting's own row names its organizer in `who_p` (a team member) and is not given `WhoId`; each contact in `EventRelation` is a child row (`parent_p`), copying the subject and start it must carry. Users and leads in a relation are not carried. Migrate the relations with their meeting. |
-| `Task` and `TaskRelation` | `task_p`, one row per task: `WhoId` is `who_p`, `OwnerId` is `owner_p`. `task_p` has no parent field, so `TaskRelation` is a todo to drop, and a task's contacts beyond `WhoId` are not carried. |
-| `Event`, `Product2`, `Period`, `User`, `EmailMessage` | `meeting_p`, `product_p`, `close_period_p`, `team_p`, `email_p`, by their descriptions. Aspen generates a year's quarters and months only when it starts in January; for any other year, migrate them too. `Email`/`Phone` on a contact are `work_email_p`/`office_phone_p`; `ProductCode` is `sku_p`. |
+| `Task` and `TaskRelation` | `task_p`, one row per task: `WhoId` is `who_p`, `OwnerId` is `owner_p`. `task_p` has no parent field, so `TaskRelation` is a todo to drop, and a task's contacts beyond `WhoId` are not carried. A task names `who_p` or `what_p`, never both, and Aspen refuses one with both: with `WhatId` also mapped, `who_p` is a todo proposing `"expr": "r.WhatId ? null : r.WhoId"`. |
+| `Event`, `Product2`, `Period`, `User`, `EmailMessage` | `meeting_p`, `product_p`, `close_period_p`, `team_p`, `email_p`, by their descriptions. Aspen generates the quarters and months of a full year that starts on the 1st of a month, and refuses such a year while one of them is already saved: `Period` extracts only `Type = 'Year'`. For a year starting on any other day, widen `where` to its quarters and months. `Email`/`Phone` on a contact are `work_email_p`/`office_phone_p`; `ProductCode` is `sku_p`. |
 | A lookup named for its object (`<Object>Id`, `<Object>2Id`) | The target field named for that object (`<object>_p`): `Id` and a trailing digit dropped, `matched by name without Id`. |
 | A field the exporting user may not create in Salesforce | Mapped when a target field matches, with a note: createable is the user's permission, not the data's. Unmatched, dropped silently. |
 | Two Salesforce fields matching one target field | The first keeps it; the other is dropped as `target taken`. |
 | A phone or URL field | `"normalize": "phone"` (E.164 where the number says its country) or `"url"` (https:// added, cut or blank when too long); `"linkedin"` for `linkedin_profile_p`, in Aspen's own form. What can't be converted is left blank and counted by the dry run. |
 | Text longer than the target allows | `"truncate": true`, with the longest value in the note. |
 | Contact phones and emails | `"distinctFrom"`: office or home blank when it equals mobile, personal email when it equals work. The CRM refuses the same value in both. |
-| Contact `OwnerId` | `owner_p`, matched by email. A batch keeps it; a contact written alone (a batch of one) takes the person loading it as its owner. |
+| Contact `OwnerId` | `owner_p`, matched by email. A batch keeps it; a contact written alone (a batch of one) takes the person loading it as its owner, so the load avoids contact batches of one. |
 | A combobox (`Subject`) onto a text field | Mapped as it is: it is free text with suggestions. |
 | Billing, shipping, mailing and other address fields | A gap: Aspen keeps addresses as `account_address_p`/`contact_address_p` records. Migrate them from a second workspace once the parent has loaded. |
 | An object Aspen derives (`contact_owner_p`, `contact_channel_p`, `contact_merge_p`, `miner_*`) | A todo: don't load it. |
@@ -147,7 +149,7 @@ deleted yet. Only a field that **matched a target field and still does not fit**
 | `OwnerId` and any lookup to `User` | Matched by email to whichever object the target field looks up ([People](#people-users-team-members-contacts)), blank when there is no match. |
 | A field nothing on the target matches | Dropped, and listed in the report under **holds data** or **empty in the sample**. |
 | A formula or roll-up field | A gap: Aspen has no computed-field type. Its value can be extracted as data, or the rule moves to a Rust trigger (`server-code`). |
-| A multi-select picklist | A gap: Aspen picklists hold one value. |
+| A multi-select picklist | Aspen picklists hold one value. Onto a picklist: a todo proposing the first value listed (`expr`), through `map`; otherwise a gap. |
 | `RecordTypeId`, `IsPersonAccount` | Named as a modelling decision rather than a field match. |
 | A currency field (`Amount`) | Its record currency too: `ccode_p`, matched from `CurrencyIsoCode` to the `currency_p` whose code is labelled with it (`"by": "value"`). Codes in the data the target has no `currency_p` for are a todo with their counts and a `where` that keeps the rest. Without `CurrencyIsoCode`, a todo for the org's currency. |
 | A percent field onto a target that takes 0 to 1 (`maxValue` 1) | Divided by 100 (`expr`). |

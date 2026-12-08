@@ -24,6 +24,8 @@ a live instance*.
   dependency, run `cd rust && cargo update --workspace` and commit the lock.
 - `aspen-crm` is pinned exactly (`=<version>`, the one this CLI ships); `aspen doctor`
   (`rust.sdk-pin`) flags anything else. Raise it and the two TypeScript packages together.
+- The samples here and in `trigger-patterns.rs` are for `aspen-crm` 0.2.0, the crate the 26.4.2
+  CLI pins.
 - `cargo test` in `rust/` runs the tests as wasm through `aspen test rust-runner`
   (`rust/.cargo/config.toml`). Keep business logic in plain functions so it tests without a record
   context.
@@ -57,8 +59,8 @@ reject an unknown `events` string at compile time.
 - **Never write to the records the trigger runs on.** The platform refuses the nested write
   ("Cannot initiate new trigger with record ids …") and the user's save fails. Set a value on the
   record itself with `record.set` in a before-trigger; it lands in the same write.
-- A before-trigger's services have no `record()`, so it writes nothing. A delete that needs the
-  row's fields to cascade can be refused in `before_delete` but not cascaded.
+- A before-trigger's record writes are refused by the platform, so it writes nothing. A delete
+  that needs the row's fields to cascade can be refused in `before_delete` but not cascaded.
 - An after-trigger fails only by `Err`, which rolls back the whole batch.
 - A trigger that writes other records of its own object re-fires on them: write only on change.
 - Collect across the batch, then at most one insert and one update per object, each at most 500
