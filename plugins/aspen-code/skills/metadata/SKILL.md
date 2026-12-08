@@ -121,6 +121,8 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
   not its own `render-modes`. A detail section limited to `["create", "edit"]` needs a `view`
   section beside it.
 - **A `checkbox` `default-value` is a JSON boolean** (`false`).
+- **A polyid's `related-display-field` takes no `track-audit`**: check-in refuses it
+  ("related-display-field '<field>' must not set track-audit").
 - **`searchable: true` needs a search config**; default to `false`.
 - **A new field on an object with record types** must be listed in each of its `object_type_p`,
   platform ones included, or typed records reject it ("is not allowed for object type"). On a

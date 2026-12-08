@@ -12,6 +12,14 @@ suggests.
   `typescript/aspen.client.json` (the CLI always deploys `typescript/` as `ui_main_c`). Build
   TypeScript first: `aspen compile --metadata` rejects a `ui-route` with no record in
   `typescript/dist/metadata/` as an unresolved reference.
+- A page tab fills its route's path params from `params`, each child `{"name": "region_c",
+  "param": "region", "value": "emea"}`: `param` as written in the route's `path`, a fixed non-empty
+  string, `name` namespaced. Check-in refuses a missing required param, one the route's
+  `required-params`/`optional-params` don't declare, a repeat or an empty value; an optional param
+  with no child is left out. Nothing computes a value at runtime (no current user), and a
+  catch-all (`/files/*`) can't be filled.
+- A page tab names only a route of its own namespace's UI code: a customer tab can't open a
+  platform route.
 - A page tab's own name takes no dot (`budget_page_c`); an object tab's does
   (`<object>.<segment>`).
 - A tab opens on its `default-list-view`. Other active `list_view_p` on the same object and tab
