@@ -150,8 +150,8 @@ deleted yet. Only a field that **matched a target field and still does not fit**
 | A field nothing on the target matches | Dropped, and listed in the report under **holds data** or **empty in the sample**. |
 | A formula or roll-up field | A gap: Aspen has no computed-field type. Its value can be extracted as data, or the rule moves to a Rust trigger (`server-code`). |
 | A multi-select picklist | Aspen picklists hold one value. Onto a picklist: a todo proposing the first value listed (`expr`), through `map`; otherwise a gap. |
-| `RecordTypeId`, `IsPersonAccount` | Named as a modelling decision rather than a field match. |
-| A currency field (`Amount`) | Its record currency too: `ccode_p`, matched from `CurrencyIsoCode` to the `currency_p` whose code is labelled with it (`"by": "value"`). Codes in the data the target has no `currency_p` for are a todo with their counts and a `where` that keeps the rest. Without `CurrencyIsoCode`, a todo for the org's currency. |
+| `RecordTypeId`, `IsPersonAccount` | Named as a modeling decision rather than a field match. |
+| A currency field (`Amount`) | Its record currency too: `ccode_p`, matched from `CurrencyIsoCode` to the `currency_p` whose code is labeled with it (`"by": "value"`). Codes in the data the target has no `currency_p` for are a todo with their counts and a `where` that keeps the rest. Without `CurrencyIsoCode`, a todo for the org's currency. |
 | A percent field onto a target that takes 0 to 1 (`maxValue` 1) | Divided by 100 (`expr`). |
 | Picklist values missing on the target | A todo with only the values the data holds, each with its count; those that match a target item by name or label are already in `map`. For an object-dependent picklist, only the items the parent object allows; when the row can point at several objects, one map and one todo per object (`byParent`). |
 | A required target field nothing maps to | The Salesforce field of the same name, even a computed one (`Contact.Name` → `name_p`); otherwise a todo for a constant or a field. |
@@ -191,4 +191,4 @@ A proposal is not a decision: change `mapping.json` only after the user answers.
 | "I'll upsert on the Salesforce Id" | There is no upsert, and `id_p` cannot be set. The id map makes a re-run safe. |
 | "I'll skip the pilot" | Undoing a bad full load means deleting every record it wrote. The pilot finds the problem on 20, and the chain stops there. |
 | "The dry run is clean, so the load will be" | It checks what the describe and `TARGET_RULES` declare. Preflight and the pilot find the rest. |
-| "Record types will map themselves" | They are a modelling decision. Ask before mapping anything that depends on one. |
+| "Record types will map themselves" | They are a modeling decision. Ask before mapping anything that depends on one. |
