@@ -43,7 +43,9 @@ settle: one bad row stopping the whole batch, or the save standing without the t
 work. [error-handling.md](error-handling.md) has the one fact about errors the docs lack.
 
 For a **Web API**, give each failure an HTTP status and `ErrorResponse` type from the *Web API*
-docs page, and state them the same way.
+docs page, and state them the same way. In `aspen.server.json`, `interface` is `"simple"`,
+`"single"` (`aspen_crm::web_api::single::{Response, SingleWebApiContext}`), or `"batch"`; older
+docs show `"standard"`, which fails `aspen compile --rust`.
 
 ## 2. Build
 
@@ -53,7 +55,10 @@ cd rust && cargo test       # unit tests run as wasm through the CLI's runner
 ```
 
 The runner is `aspen` from PATH. When it isn't there ("could not execute process `aspen test
-rust-runner`"), run `PATH="$HOME/.aspen/bin:$PATH" cargo test` for that command only.
+rust-runner`"), run `PATH="$HOME/.aspen/bin:$PATH" cargo test` for that command only. If
+`aspen test rust-runner` exits with status 137 (`SIGKILL`) on macOS, run pure Rust unit tests
+natively with `cargo test --target <host-tuple>` (for example `aarch64-apple-darwin`) and build
+the wasm component with `aspen compile --rust`.
 
 A new dependency needs `cd rust && cargo update --workspace` first. A componentization error
 naming wit-bindgen is the toolchain pin, not a dependency (the notes).

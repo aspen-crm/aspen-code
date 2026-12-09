@@ -140,8 +140,9 @@ export const surfaceNote = (added          ) => [
   'New here:\n' + added.map((surface) => `  - ${surface}`).join('\n'),
   'Before this lands, say which object and fields it reads, and why a `layout_p`, ' +
   '`list_view_p` or `tab_p` cannot carry it. A derived number belongs in a stored field ' +
-  'maintained by a trigger on its inputs; a set of states belongs in a `lifecycle_p`; a rule ' +
-  'about what may be saved belongs in a before-trigger that rejects the row with a field error, because the page ' +
+  'maintained by a trigger on its inputs; a set of states belongs in a picklist field guarded by ' +
+  'a before-update trigger on its allowed transitions; a rule about what may be saved belongs in ' +
+  'a before-trigger that rejects the row with a field error, because the page ' +
   'is bypassed by the data API, the MCP and every bulk load.',
   'The `model-first` skill has the placement table to fill in. If the model is already there ' +
   'and this genuinely renders what no layout can (an editable grid, a chart, a timeline, a ' +

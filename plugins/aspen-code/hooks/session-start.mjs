@@ -173,6 +173,15 @@ const installedVersion = (dir        ) => {
   } catch { return null }
 }
 
+// The aspen-crm version pinned in `dir/Cargo.toml`, or null.
+export function installedRustSdk (dir        ) {
+  try {
+    const text = readFileSync(join(dir, 'Cargo.toml'), 'utf8')
+    const match = /^\s*aspen-crm\s*=\s*(?:"=?([^"]+)"|\{[^}\n]*\bversion\s*=\s*"=?([^"]+)")/m.exec(text)
+    return match?.[1] ?? match?.[2] ?? null
+  } catch { return null }
+}
+
 // Check the instance's build dependencies using only local files and the environment.
 export function missingDependencies (dir        , env = process.env, home = homedir()) {
   const missing = []
@@ -211,6 +220,7 @@ const localName = (url        ) => {
 export const sameInstance = (a        , b        ) => localName(a) === localName(b)
 
                                                    
+                           
                                                                
  
 
@@ -225,8 +235,8 @@ export function updateFor (instance        , release        , api        ) {
   const marketplace = `${downloadsUrl(instance, api)}/aspen-code/marketplace`
   return [
     `First check that build is published: \`git ls-remote --heads https://github.com/aspen-crm/aspen-code release/${release}\` prints a line. If it prints nothing, leave the plugin as it is and tell the user that release isn't published yet.`,
-    `Claude Code: \`claude plugin marketplace update aspen-code\`, then \`claude plugin update aspen-code@aspen-code\`. If \`claude plugin list\` still shows a version not starting with ${release}, check that \`curl -fsS ${marketplace}\` prints JSON, and only then run \`claude plugin marketplace remove aspen-code\`, \`claude plugin marketplace add ${marketplace}\` and \`claude plugin install aspen-code@aspen-code\`. When the check fails with a 404, the instance predates that route: add \`aspen-crm/aspen-code@release/${release}\` in place of the URL.`,
-    `Codex: \`codex plugin marketplace remove aspen-code\`, \`codex plugin marketplace add aspen-crm/aspen-code --ref release/${release}\`, then \`codex plugin add aspen-code@aspen-code\`.`
+    `Claude Code: \`claude plugin marketplace update aspen-code\`, then \`claude plugin update aspen-code@aspen-code\` (and any other installed \`@aspen-code\` plugin in \`claude plugin list\`). If \`claude plugin list\` still shows a version not starting with ${release}, note every installed \`@aspen-code\` plugin, check that \`curl -fsS ${marketplace}\` prints JSON, and only then run \`claude plugin marketplace remove aspen-code\`, \`claude plugin marketplace add ${marketplace}\` and \`claude plugin install aspen-code@aspen-code\` (plus any other \`@aspen-code\` plugin that was installed). When the check fails with a 404, the instance predates that route: add \`aspen-crm/aspen-code@release/${release}\` in place of the URL.`,
+    `Codex: \`codex plugin marketplace remove aspen-code\`, \`codex plugin marketplace add aspen-crm/aspen-code --ref release/${release}\`, then \`codex plugin add aspen-code@aspen-code\` (and any other installed \`@aspen-code\` plugin).`
   ].join(' ')
 }
 
@@ -318,6 +328,15 @@ export function context ({ cwd = process.cwd(), env = process.env, home = homedi
       `release's ${pinnedUiTools}, so a page or layout section it builds may not render on this ` +
       "instance. Before building UI, update `typescript/`'s `@aspen-crm/sdk` and " +
       '`@aspen-crm/ui-tools` to the pinned versions (`custom-ui` §1).'
+    )
+  }
+  const rustSdk = installedRustSdk(join(here.dir, 'rust'))
+  const pinnedRustSdk = pinned?.sdk?.['aspen-crm']
+  if (rustSdk && pinnedRustSdk && versionBefore(rustSdk, pinnedRustSdk)) {
+    lines.push(
+      `This directory's Rust crate pins \`aspen-crm\` ${rustSdk}, older than the pinned ` +
+      `release's ${pinnedRustSdk}. Before building server code, update \`rust/Cargo.toml\` to ` +
+      `\`=${pinnedRustSdk}\` and run \`cd rust && cargo update --workspace\` (\`server-code\`).`
     )
   }
   if (here.instance && !sameInstance(here.instance, instance)) {

@@ -9,10 +9,10 @@
     "target": "wasm32-wasip2"
   },
   "init": {
-    "sdk": "0.2.0"
+    "sdk": "0.3.0"
   },
   "sdk": {
-    "aspen-crm": "0.2.0"
+    "aspen-crm": "0.3.0"
   },
   "ui": {
     "@aspen-crm/sdk": "0.3.0",
@@ -21,6 +21,6 @@
     "node": "^24.11.1",
     "npm": "^11.6.2"
   },
-  "commit": "f75f7bed1cf66789b510b5b0829ae383ab8c7ea6",
+  "commit": "d9d86ec0a539ca1a8f59541115058aed98ab8f32",
   "committed": "2026-12-09"
 }

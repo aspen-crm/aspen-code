@@ -30,8 +30,8 @@ Never a web-fetch tool: it summarizes, and a shape needs the exact JSON.
 - **Copy the shape, not the file.** Names, labels, picklist items and descriptions are the
   sample's business.
 - **This instance's compile is the authority.** The samples track the platform's main line (the
-  repo README's last line names the commit), so one can be newer than this instance's release. A
-  sample shape the compile rejects is skew: follow the compiler.
+  repo README's last line names the commit), so one can be newer or older than this instance's
+  release. A sample shape the compile rejects is skew: follow the compiler.
 - Deploy a whole sample only when the human asks for one; the repo README says how.
 
 ## Where to look
@@ -52,5 +52,5 @@ Paths are under `<sample>/metadata/custom/` unless they start with `rust/`.
 | A before-trigger that derives a stored value unless the caller set it | `startup` (ARR from contract value and term); `vc` (ownership from check size and post-money) |
 | A before + after pair that writes other records once a save commits | `startup` (a closed renewal rolls its subscription forward or churns it); `vc` (a won deal books a position) |
 
-Each trigger is registered in `rust/aspen.server.json`. The `startup` crate adds `jiff = "0.2"`
+Each trigger is registered in `rust/aspen.server.json`. The `startup` crate adds `jiff = "1"`
 to `Cargo.toml`.

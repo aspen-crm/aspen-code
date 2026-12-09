@@ -361,7 +361,7 @@ function gapOf (f) {
   if (s.type === 'address') return ['compound address', "Salesforce returns one compound value. Split it into the target's street/city/state/postal/country fields."]
   if (s.type === 'location') return ['compound geolocation', 'Split into two number fields (latitude, longitude).']
   if (s.type === 'time') return ['no time type', 'Aspen has date and datetime only. Store it as text, or fold it into a datetime.']
-  if (s.type === 'base64') return ['file body', 'File contents do not migrate with records; attach files separately (the files skill).']
+  if (s.type === 'base64') return ['file body', 'File contents do not migrate with records; attach files separately after records load.']
   if (s.type === 'reference' && (s.referenceTo ?? []).length > 1) return ['polymorphic lookup', `Points to ${s.referenceTo.join(', ')}. Aspen needs one target object per lookup, or a polyid field.`]
   return [null, null]
 }

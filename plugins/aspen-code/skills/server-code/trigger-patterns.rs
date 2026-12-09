@@ -1,7 +1,7 @@
 //! Trigger patterns for the pinned release's `aspen-crm` and platform objects.
 //!
 //! A complete `src/lib.rs`. It builds as-is (`cargo build --release --locked`) against the crate
-//! `aspen init` scaffolds, given `jiff = "0.2"` and `rust_decimal = "1"` in `Cargo.toml` (then
+//! `aspen init` scaffolds, given `jiff = "1"` and `rust_decimal = "1"` in `Cargo.toml` (then
 //! `cargo update --workspace`) and the registration below as `aspen.server.json`. Every entry there
 //! needs its `impl` here, so drop the entries you do not copy. Copy the `helpers` block once, then
 //! the handler closest to your case. None has been deployed in this form.
@@ -162,7 +162,7 @@ fn check_failures(result: &BatchProcessed, ctx: &str) -> error::Result<()> {
 }
 
 /// A task record pointed at `what`, with each polyid's discriminator set. `task_p` has no
-/// priority or description field: the subject (at most 250 characters) carries the ask.
+/// priority or description field; `when_p` is the completion timestamp and stays unset when open.
 fn task(
     subject: String,
     owner: Option<Uuid>,
@@ -176,8 +176,7 @@ fn task(
         .field("status_p", RecordFieldValue::Picklist("open_p".into()))
         .field("what_p", RecordFieldValue::PolyidParent(what))
         .field("whaton_p", RecordFieldValue::PicklistObjectRef(what_on.into()))
-        .field("due_date_p", RecordFieldValue::Date(today_plus_days(due_in_days)))
-        .field("when_p", RecordFieldValue::Datetime(Timestamp::now().into()));
+        .field("due_date_p", RecordFieldValue::Date(today_plus_days(due_in_days)));
     if let Some(oid) = owner {
         b = b
             .field("owner_p", RecordFieldValue::PolyidParent(oid))

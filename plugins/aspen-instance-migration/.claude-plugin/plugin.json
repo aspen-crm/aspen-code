@@ -2,7 +2,7 @@
   "name": "aspen-instance-migration",
   "displayName": "Aspen Instance Migration",
   "description": "Copy records from one Aspen instance to another: map objects, fields and picklist values with the user, preflight, dry run, pilot, bulk load through the REST API, and verify.",
-  "version": "26.4.2-build.7",
+  "version": "26.4.2-build.8",
   "author": {
     "name": "Aspen CRM"
   },

@@ -81,7 +81,7 @@ From the target instance directory, with `aspen doctor` clean. `W` is `data/migr
 Ask before anything is drafted or created. An object with no Aspen counterpart is **skipped** by
 default. Building a new object is the last option, marked permanent (it can't be deleted yet),
 and only for a use the user names: then `lean-data-model` → `model-first` → `metadata` →
-`build-and-deploy`, with no lifecycle unless they ask for one, then `plan` again.
+`build-and-deploy`, with no state flow unless they ask for one, then `plan` again.
 
 ### Step 5: one decision round per object
 
@@ -185,7 +185,7 @@ A proposal is not a decision: change `mapping.json` only after the user answers.
 | "`contact_rel_p` sounds like `AccountContactRelation`" | Names mislead. Map by the `description` `reports/gaps.md` quotes for each Aspen object and field, or ask. |
 | "I'll ask about every field" | Ask only about what matched badly or holds data. The rest is a drop list the user skims. |
 | "I'll create Aspen fields for the Salesforce fields that don't fit" | A field can't be deleted yet. `lean-data-model` first, and only for a use the user named. |
-| "I'll design a lifecycle for the new object" | Only if the user asks. Migrated records need a place to land, not a workflow. |
+| "I'll design a state flow for the new object" | Only if the user asks. Migrated records need a place to land, not a workflow. |
 | "I'll ask the user for a Salesforce token" | The `sf` CLI holds the auth. If it has no org, the user runs `sf org login web`. |
 | "The formula field is computed, so it's not my problem" | Its value is real data. Extract the value, or move the rule to a trigger — but say which. |
 | "I'll upsert on the Salesforce Id" | There is no upsert, and `id_p` cannot be set. The id map makes a re-run safe. |

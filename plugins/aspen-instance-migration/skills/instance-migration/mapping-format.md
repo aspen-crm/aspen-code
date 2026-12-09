@@ -93,8 +93,8 @@ Other keys on a field entry:
   blank on insert and filled in by a second pass.
 - System fields (`id_p`, `cb_p`, `ct_p`, `mb_p`, `mt_p`, `st_p`) cannot be written. `draft`
   leaves them out, and it sets file fields to `drop`: files are not migrated.
-- A target field the describe marks `read-only` (an increment, a converted currency, or a field
-  the initial lifecycle state locks) gets a `todo` from `draft`: drop it or map elsewhere.
+- A target field the describe marks `read-only` (such as an increment or a converted currency)
+  gets a `todo` from `draft`: drop it or map elsewhere.
 - `ccode_p` takes a `currency_p` record id, not a code such as `"USD"`: match it by
   `currency_code_p`, as in the example above. Any object with a currency field has a `ccode_p`, and
   the instance refuses a currency value without it: the dry run fails such a row too.

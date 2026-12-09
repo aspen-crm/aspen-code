@@ -32,7 +32,7 @@ Reproduce and find the cause before any fix, routing on what the CLI actually pr
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `aspen compile --metadata` fails on components you never touched: "supplied active metadata failed validation; pending components were not validated" | Version skew: the CLI's validator is another release than the instance, so its own `active/` fails | `aspen doctor` → `instance.cli-matches-instance` or `toolchain.validator-matches-cli`; `aspenup update` installs the toolchain the instance serves. If aspenup says nothing is published for that release, tell the human; don't work around it |
+| `aspen compile --metadata` fails on components you never touched: "supplied active metadata failed validation; pending components were not validated" | Version skew or stale local `metadata/platform/` and `active/` from an earlier build of the same release | `aspen doctor` → `instance.cli-matches-instance` or `toolchain.validator-matches-cli`; `aspenup update` installs the toolchain the instance serves. If `aspen doctor` shows the CLI already matches, run `aspen init` inside the instance directory to refresh `platform/` and `active/`. If aspenup says nothing is published for that release, tell the human; don't work around it |
 | Doctor: `configuration.record-matches-login`; `move`/`status` refuse | Logged in to another instance (one login at a time) | Tell the user it replaces the current login, then `getting-started` step 2 with this directory's URL |
 | `aspen login`: "Interactive login is not supported" | Run under an agent without the overrides | The `getting-started` step 2 shape. Never `--api-key` |
 | "Operation Save is not allowed: … currently being processed" on `save-package` | A previous package is still in flight | `aspen status`, then `build-and-deploy` step 4 with go-ahead |
@@ -40,6 +40,7 @@ Reproduce and find the cause before any fix, routing on what the CLI actually pr
 | `save-package` warns to "run `aspen compile --rust`/`--typescript` first" | That code wasn't built, so it was left out | Compile, then save again |
 | Rust: componentization error naming wit-bindgen, "invalid leading byte" | The `rust/rust-toolchain.toml` pin is missing or changed | Restore it (`server-code`'s `rust-trigger-notes.md`) |
 | Rust: `--locked` failure after adding a dependency | `Cargo.lock` not updated | `cd rust && cargo update --workspace`, commit the lock |
+| Rust: `cargo test` fails with `aspen test rust-runner` exit 137 (`SIGKILL`) on macOS | Signed CLI build lacks the executable-memory entitlement Wasmtime needs | Run pure Rust unit tests natively with `cargo test --target <host-tuple>` (for example `aarch64-apple-darwin`) and compile wasm with `aspen compile --rust` |
 | A trigger that "does nothing" | Usually running, with a `match` arm swallowing the case | `rust-trigger-notes.md` → "Debugging a trigger", in order |
 | Instance unreachable, 404 from `status` | Wrong URL, instance down, or network | `aspen doctor` → `instance.reachable`; confirm the URL with the human |
 

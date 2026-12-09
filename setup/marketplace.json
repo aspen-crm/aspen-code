@@ -12,6 +12,22 @@
         "url": "https://github.com/aspen-crm/aspen-code/releases/latest/download/aspen-code.zip"
       },
       "description": "Install the aspen CLI, log in with OAuth, then author metadata, Rust triggers and web APIs, and TypeScript pages, compile, deploy and verify."
+    },
+    {
+      "name": "aspen-instance-migration",
+      "source": {
+        "source": "archive",
+        "url": "https://github.com/aspen-crm/aspen-code/releases/latest/download/aspen-instance-migration.zip"
+      },
+      "description": "Copy records from one Aspen instance to another: map objects, fields and picklist values with the user, preflight, dry run, pilot, bulk load through the REST API, and verify."
+    },
+    {
+      "name": "aspen-salesforce-migration",
+      "source": {
+        "source": "archive",
+        "url": "https://github.com/aspen-crm/aspen-code/releases/latest/download/aspen-salesforce-migration.zip"
+      },
+      "description": "Move records from a Salesforce org or export into an Aspen instance: map each object onto the instance's data model, report the gaps, preflight, extract and load through the REST API, and verify."
     }
   ]
 }

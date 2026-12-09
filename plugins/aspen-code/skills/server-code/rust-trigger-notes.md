@@ -20,15 +20,16 @@ a live instance*.
     1: invalid leading byte (0x63) for component defined type
   ```
 - `rust/Cargo.lock` is committed and `aspen compile --rust` builds `--locked`. Date and decimal
-  math needs `jiff = "0.2"` and `rust_decimal = "1"` in `rust/Cargo.toml`. After adding any
+  math needs `jiff = "1"` and `rust_decimal = "1"` in `rust/Cargo.toml`. After adding any
   dependency, run `cd rust && cargo update --workspace` and commit the lock.
 - `aspen-crm` is pinned exactly (`=<version>`, the one this CLI ships); `aspen doctor`
   (`rust.sdk-pin`) flags anything else. Raise it and the two TypeScript packages together.
-- The samples here and in `trigger-patterns.rs` are for `aspen-crm` 0.2.0, the crate the pinned
+- The samples here and in `trigger-patterns.rs` are for `aspen-crm` 0.3.0, the crate the pinned
   release's CLI pins.
 - `cargo test` in `rust/` runs the tests as wasm through `aspen test rust-runner`
   (`rust/.cargo/config.toml`). Keep business logic in plain functions so it tests without a record
-  context.
+  context; if `rust-runner` exits with status 137 (`SIGKILL`) on macOS, run those pure unit tests
+  natively with `cargo test --target <host-tuple>` (for example `aarch64-apple-darwin`).
 - To confirm a type or method, grep the crate after the first build:
   `ls -d ~/.cargo/registry/src/*/aspen-crm-*/src/` (`record/types.rs` has `RecordFieldValue`,
   `record/trigger/` the contexts, `services/` the builders).

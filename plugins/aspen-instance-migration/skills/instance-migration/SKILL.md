@@ -122,7 +122,7 @@ A proposal is not a decision: change `mapping.json` only after the user answers.
 | A lookup to users or team members | Match by email on the object the field looks up — `team_p` for an account's or contact's `owner_p`, `user_p` for a deal's, case's, lead's or activity's — blank when there is no match: `"lookup": {"object": "team_p", "match": "email_p"}, "missing": "null"`. An email two target records share matches neither (`user_p.email_p` is not unique) | Migrating `user_p` creates users on the target. |
 | A lookup to another object not migrated | Drop, unless the user wants that object too | Migrating it brings its own decisions. |
 | A picklist value not on the target | The closest target value, in `map` | The user confirms each one. |
-| A reference picklist (`object_type_ref`, `security_profile_ref` in `schema/target.json`), such as `otype_p` | Drop; map a value only when the user names the target value | Neither the schema nor the dry run lists these values, and the instance refuses one it doesn't have. |
+| A reference picklist (`object_type_ref`, `access_control_profile_ref` in `schema/target.json`), such as `otype_p` | Drop; map a value only when the user names the target value | Neither the schema nor the dry run lists these values, and the instance refuses one it doesn't have. |
 | A required target field nothing maps to | A constant in `value` | Ask which. |
 | No key | A mapped field unique on the target, or none | It matters only for a second source, or a reload from a new workspace. |
 | `contact_role_p`, `team_role_p` | The composite key (above) | Triggers derive some of these pairs before the load reaches them. |
