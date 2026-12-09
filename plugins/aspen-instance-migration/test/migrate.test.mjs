@@ -12,7 +12,7 @@ import { session, signIn, signOut, socketFor } from '../skills/instance-migratio
 
 const plugin = join(dirname(fileURLToPath(import.meta.url)), '..')
 const script = join(plugin, 'skills', 'instance-migration', 'scripts', 'migrate.mjs')
-const PINNED_API = JSON.parse(readFileSync(join(plugin, 'xplatform.json'), 'utf8')).api
+const PINNED_API = JSON.parse(readFileSync(join(plugin, 'release.json'), 'utf8')).api
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 
 // Kept sign-ins listen on sockets under the temp dir: a short one here, so the paths fit, and
@@ -862,7 +862,7 @@ function pinnedCopy (t, pin) {
   const dir = join(root, 'skills', 'instance-migration', 'scripts')
   mkdirSync(dir, { recursive: true })
   for (const f of ['migrate.mjs', 'signin.mjs']) copyFileSync(join(dirname(script), f), join(dir, f))
-  if (pin) writeFileSync(join(root, 'xplatform.json'), JSON.stringify(pin))
+  if (pin) writeFileSync(join(root, 'release.json'), JSON.stringify(pin))
   return join(dir, 'migrate.mjs')
 }
 

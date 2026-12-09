@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Copy records from a source Aspen instance into the target instance whose directory this runs
 // in, through the REST API. The aspen CLI has no data commands. The first command that reaches an
 // instance signs in to it through the browser; a background process keeps that sign-in in memory
@@ -79,10 +78,10 @@ class Stop extends Error {
   constructor (message, code = 2) { super(message); this.code = code }
 }
 
-// The App API version the plugin pins (xplatform.json `api`); 24.3 when it cannot be read.
+// The App API version the plugin pins (release.json `api`); 24.3 when it cannot be read.
 function pinnedApi () {
   try {
-    const api = JSON.parse(readFileSync(new URL('../../../xplatform.json', import.meta.url), 'utf8')).api
+    const api = JSON.parse(readFileSync(new URL('../../../release.json', import.meta.url), 'utf8')).api
     if (/^\d+\.\d+$/.test(api)) return api
   } catch {}
   return '24.3'

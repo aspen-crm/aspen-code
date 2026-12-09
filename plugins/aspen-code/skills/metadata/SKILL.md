@@ -99,10 +99,10 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
   platform's are, unless the user asks for another spelling.
 - **An object is reachable only with a layout, a list view, and a tab placed in a tab
   collection.** After creating one, check all exist.
-- **A new object with a layout, list view or tab needs `"uses-layouts": true`.** It defaults to
-  `false`, which fails each of them "cannot be checked in for object <x> because the object does
-  not have uses-layouts enabled". It is permanently locked, so set it when you create the object;
-  with it on, each of the object's object types needs an active layout of its own.
+- **A new object with a layout or tab needs `"uses-layouts": true`.** It defaults to `false`,
+  which fails each of them "cannot be checked in for object <x> because the object does not have
+  uses-layouts enabled". It is permanently locked, so set it when you create the object; with it
+  on, each of the object's object types needs an active layout of its own.
 - **An overlay's custom children are the whole custom list.** A tab collection overlay (adding
   tabs to `crm_p`) must keep listing every custom tab already deployed (read them from
   `active/`). Its platform tabs are locked: add beside them.

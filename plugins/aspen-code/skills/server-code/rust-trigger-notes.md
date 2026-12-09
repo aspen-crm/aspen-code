@@ -24,8 +24,8 @@ a live instance*.
   dependency, run `cd rust && cargo update --workspace` and commit the lock.
 - `aspen-crm` is pinned exactly (`=<version>`, the one this CLI ships); `aspen doctor`
   (`rust.sdk-pin`) flags anything else. Raise it and the two TypeScript packages together.
-- The samples here and in `trigger-patterns.rs` are for `aspen-crm` 0.2.0, the crate the 26.4.2
-  CLI pins.
+- The samples here and in `trigger-patterns.rs` are for `aspen-crm` 0.2.0, the crate the pinned
+  release's CLI pins.
 - `cargo test` in `rust/` runs the tests as wasm through `aspen test rust-runner`
   (`rust/.cargo/config.toml`). Keep business logic in plain functions so it tests without a record
   context.

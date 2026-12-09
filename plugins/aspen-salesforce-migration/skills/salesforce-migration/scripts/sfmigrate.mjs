@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Read a Salesforce org, map one or more of its objects onto this Aspen instance's data model,
 // report the gaps, and write the extract that migrate.mjs (beside this file) loads.
 //

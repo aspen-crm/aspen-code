@@ -45,7 +45,7 @@ Paths are under `<sample>/metadata/custom/` unless they start with `rust/`.
 | A platform object type listing the new fields | `object_p/object_type_p/opportunity_p.opportunity_p.json` |
 | A new record type on a platform object, with its own layout | `vc` `object_p/object_type_p/opportunity_p.commitment_c.json` and `object_p/layout_p/opportunity_p.commitment_lay_c.json` |
 | A layout for a custom object; an overlay on a platform layout | `object_p/layout_p/<object>.layout_c.json`; `object_p/layout_p/opportunity_p.layout_p.json` |
-| A list view on a custom object; a custom list view on a platform object | `object_p/list_view_p/<object>.list_view_c.json`; `medtech` `object_p/list_view_p/case_p.service_lv_c.json` |
+| A list view on a custom object | `object_p/list_view_p/<object>.list_view_c.json` |
 | A tab, and the tab-collection overlay that places it | `object_p/tab_p/<object>.tab_c.json`, the overlay in `tab_collection_p/` |
 | A global picklist; an object picklist; items added to a platform picklist | `picklist_p/`; `object_p/picklist_p/`; `object_p/picklist_p/case_p.type_p.json` |
 | A before-trigger that rejects a save with a field error | `medtech` `rust/src/lib.rs` (a deal in committee review needs its committee date); `vc` (a passed deal needs its reason) |

@@ -17,14 +17,14 @@ question, so the placement table's yes stands for it.
   supportedRecordModes, fields? })` from `@aspen-crm/sdk`; `render` gets `{ element, … }` and
   returns `{ unmount }`. `label` is the display name of the `ui_route_p` or `layout_section_p`
   record; `description` is optional. A missing or blank `label` fails the build. The build reads
-  the declarations as literals: a page's `path` (`'/plan'`), a section's object and record modes
-  (`create`, `edit`, `view`). `element` takes plain DOM or a framework root you mount
-  (`createRoot(element)`).
+  the declarations as literals: a page's `path` (`'plan'`, no leading or trailing `/`), a
+  section's object and record modes (`create`, `edit`, `view`). `element` takes plain DOM or a
+  framework root you mount (`createRoot(element)`).
 - Name it in `typescript/aspen.client.json`: a page under `routing.routes`, a layout section under
   `layout.sections`, each `{"module", "export", "name"}`; aspen-ui refuses any other key there,
   `path` included. A configuration needs `routing` or `layout`: a layout-only one is valid, but a
-  `routing` must list at least one route. Keep the scaffolded `/` route, with a `name` and
-  `{ label: 'Home', path: '/' }` in its `definePage`.
+  `routing` must list at least one route. Keep the scaffolded home route, with a `name` and
+  `{ label: 'Home', path: '' }` in its `definePage`.
 - **A route renders only with its record.** The build writes each route's `ui_route_p`,
   `ui_main_c.<name>`, into `typescript/dist/metadata/ui_code_p/`, and `save-package` ships it; the
   platform answers Page not found for a route without one. An `@aspen-crm/ui-tools` older than

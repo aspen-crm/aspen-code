@@ -22,9 +22,9 @@ suggests.
   platform route.
 - A page tab's own name takes no dot (`budget_page_c`); an object tab's does
   (`<object>.<segment>`).
-- A tab opens on its `default-list-view`. Other active `list_view_p` on the same object and tab
-  appear only in the Saved Views panel (and at `?view=<list view name>`), so make the default the
-  view people need daily.
+- A tab opens on its `default-list-view`, which must be one of its `list-views`. The tab's other
+  active `list-views` appear, in order, only in the Saved Views panel (and at
+  `?view=<list view name>`), so make the default the view people need daily.
 
 ## List views
 

@@ -114,9 +114,8 @@ function stripCalls (source        , name        ) {
 // ---- the rules ---------------------------------------------------------------------
 
 /**
- * The CSS named colors. `transparent`, `currentColor`, `inherit` and the other keywords are not
- * here: they carry no value of their own. A name only counts as a whole word, so `theme.red` and
- * `--red` are not one.
+ * The CSS named colors, without `transparent`, `currentColor` and the other keywords, which carry
+ * no value of their own.
  */
 const NAMED_COLORS = 'aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|' +
   'blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|' +
