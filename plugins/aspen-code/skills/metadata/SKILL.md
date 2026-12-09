@@ -87,11 +87,16 @@ Through `aspen-docs` (`searchDocumentation`, then `getPage`):
 
 - **Retire, never delete.** Dropping a deployed custom child entry or deleting a deployed file
   fails check-in ("Child components cannot be dropped"). A tab, tab collection, layout, list view,
-  object type or picklist item retires with `"active": false`, file kept. An object, field,
-  list-view column, layout section, section field or collection entry has no `active` ("unknown
-  fields: active"): once deployed it stays. Leaving platform children out of an overlay doesn't
-  drop them, and listing them in another order doesn't reorder them: the merged component keeps
-  the platform's order (a list view's columns too).
+  object type or picklist item retires with `"active": false`, file kept. An object or field has
+  no `active` ("unknown fields: active"): once deployed it stays. A layout section, section field,
+  list-view column or collection entry has no `active` either, but check-in lets it go: delete the
+  entry to take it off a `_c` layout, list view or collection (a platform field too), or off a
+  `_c` section you added to a platform layout. A platform layout's own sections and fields stay:
+  an overlay can't re-list them ("does not match the expected namespace of custom"). Leaving
+  platform children out of an overlay doesn't drop them, and listing them in another order doesn't
+  reorder them: the merged component keeps the platform's order (a list view's columns too).
+- **Labels, descriptions and help text are in US English** (`Inquiry`, `Aging`, `Color`), as the
+  platform's are, unless the user asks for another spelling.
 - **An object is reachable only with a layout, a list view, and a tab placed in a tab
   collection.** After creating one, check all exist.
 - **A new object with a layout, list view or tab needs `"uses-layouts": true`.** It defaults to

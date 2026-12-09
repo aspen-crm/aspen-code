@@ -21,11 +21,11 @@ Gather the evidence:
   in `metadata/platform/`.
 
 Audit, highest severity first:
-1. **Destructive:** a field, picklist item, list-view column or tab removed, or its file deleted
-   (deployed metadata can't be deleted; a tab, tab collection, layout, list view, object type or
-   picklist item retires with `"active": false`, while an object, field, list-view column, layout
-   section, section field or collection entry has no `active` and can't be retired); a narrowed
-   type, length or scale.
+1. **Destructive:** a field, picklist item or tab removed, or its file deleted (deployed metadata
+   can't be deleted; a tab, tab collection, layout, list view, object type or picklist item
+   retires with `"active": false`, while an object or field has no `active` and can't be retired;
+   a layout section, section field, list-view column or collection entry can be removed); a
+   narrowed type, length or scale.
 2. **Breaking:** a field type or subtype change; a picklist item retired that records may carry; a
    layout, list view or trigger still reading something retired; a tab collection overlay whose
    `tabs` omits custom tabs already deployed.

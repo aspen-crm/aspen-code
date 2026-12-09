@@ -529,7 +529,7 @@ const DERIVED = {
 // Salesforce's address fields. Aspen holds an address as its own record, not as fields.
 const ADDRESS = /^(Billing|Shipping|Mailing|Other)(Street|City|State|PostalCode|Country|StateCode|CountryCode|Latitude|Longitude|GeocodeAccuracy)$/
 
-// Salesforce platform plumbing: it holds data, but what it means on Aspen is a modelling
+// Salesforce platform plumbing: it holds data, but what it means on Aspen is a modeling
 // decision, not a field match. Naming each one keeps it out of the undifferentiated drop pile.
 const PLATFORM = {
   RecordTypeId: ['record type', 'Aspen models this as an object type (otype_p). Map each Salesforce record type to a target object type by hand, or drop it and let the target default apply.'],
@@ -917,11 +917,11 @@ function draftObject (ws, name, src, tgt, migrating, fill) {
       const n = (v) => counts?.[v] ? ` (${counts[v]})` : ''
       const lacking = counts && tgt.currencies ? Object.keys(counts).filter((v) => map[v] && !tgt.currencies.includes(map[v])) : []
       const covered = counts ? Object.keys(counts).filter((v) => !lacking.includes(v) && map[v]) : []
-      const note = [`a currency value needs the record's currency: CurrencyIsoCode matched to the ${cc.lookup} whose ${code} is labelled with it`]
+      const note = [`a currency value needs the record's currency: CurrencyIsoCode matched to the ${cc.lookup} whose ${code} is labeled with it`]
       if (missing.length) note.push(`no ${code} for ${missing.map((v) => v + n(v)).join(', ')}`)
       if (lacking.length) note.push(`the target has no ${cc.lookup} for ${lacking.map((v) => v + n(v)).join(', ')}`)
       Object.assign(row, { confidence: 'close', decision: missing.length || lacking.length ? 'todo' : 'map', note: note.join('; ') })
-      if (missing.length) e.todo = `no ${cc.lookup}.${code} is labelled ${missing.join(', ')}: add each to "map", or set "default"`
+      if (missing.length) e.todo = `no ${cc.lookup}.${code} is labeled ${missing.join(', ')}: add each to "map", or set "default"`
       else if (lacking.length) e.todo = `${lacking.map((v) => v + n(v)).join(', ')} rows have no ${cc.lookup} on the target, so they would fail: keep only the others ("where": "CurrencyIsoCode IN (${covered.map((v) => `'${v}'`).join(', ')})" on ${name}), drop the currency fields, or add those currencies on the instance first`
       fields.push(e)
     } else {
@@ -1073,7 +1073,7 @@ const NORMALIZE_NOTE = {
 }
 
 // A picklist's map, seeded from the target's items: a Salesforce value matches an item by name or
-// by label, ignoring case ("USD" -> usd_p, labelled USD).
+// by label, ignoring case ("USD" -> usd_p, labeled USD).
 function seedPicklist (values, items) {
   const by = new Map()
   for (const i of items) for (const k of [i.name, i.label]) if (k != null && !by.has(String(k).toLowerCase())) by.set(String(k).toLowerCase(), i.name)
