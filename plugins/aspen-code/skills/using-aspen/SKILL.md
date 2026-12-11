@@ -109,12 +109,13 @@ from `AGENTS.md`; read it before building. Author metadata only in `metadata/cus
 (`platform/`, `active/` and `compiled/` are replaced by the next fetch or compile), server code in
 `rust/`, UI in `typescript/`.
 
-The Aspen docs are the reference for every component type, the CLI, the Rust SDK, AQL and the REST
-API, through the `aspen-docs` MCP server: `searchDocumentation`, then `getPage` on the URL it
-returns (fallback: the page URL + `.md`, or `https://docs.aspencrm.ai/llms.txt`). If
-neither is reachable, ask the user to authorize `aspen-docs` (`/mcp`) rather than authoring from
-memory. When sources disagree: the CLI and compiler, then real components in `metadata/active/`
-and `platform/`, then the docs, then a skill.
+The Aspen docs (`https://docs.aspencrm.ai/current/`) are the reference for every component type,
+the CLI, the Rust SDK, AQL and the REST API, through the `aspen-docs` MCP server:
+`search_aspen_documentation`, then `query_docs_filesystem_aspen_documentation` (for example
+`cat /current/<page>.mdx`) to read a full page (fallback: the page URL + `.md` under
+`https://docs.aspencrm.ai/current/`). If neither is reachable, ask the user to authorize
+`aspen-docs` (`/mcp`) rather than authoring from memory. When sources disagree: the CLI and
+compiler, then real components in `metadata/active/` and `platform/`, then the docs, then a skill.
 
 ## The release these skills match
 

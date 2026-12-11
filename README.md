@@ -61,10 +61,11 @@ work it too.
 
 Agents: `schema-explorer` and `metadata-reviewer`, both read-only.
 
-**Docs:** the plugin connects the [Aspen documentation](https://docs.aspencrm.ai) as the
-`aspen-docs` MCP server (GitBook's public endpoint, no login). The component-type reference lives
-there, not in the skills; the skills keep the loop and what the docs leave out. The skills assume
-the whole site, including Platform, Customization (CLI, Aspen SDK, Custom UI), API and AQL.
+**Docs:** the plugin connects the [Aspen documentation](https://docs.aspencrm.ai/current/) as the
+`aspen-docs` MCP server (`https://docs.aspencrm.ai/mcp`, public endpoint, no login). The
+component-type reference lives there, not in the skills; the skills keep the loop and what the docs
+leave out. The skills assume the whole site, including Platform, Customization (CLI, Aspen SDK,
+Custom UI), API and AQL.
 
 **Guard:** before any `aspen` command runs, a hook checks it is run from an instance directory
 whose instance matches both the session's folder and the login. It refuses a deploy verb outside

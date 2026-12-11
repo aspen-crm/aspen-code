@@ -1,6 +1,6 @@
 {
   "name": "aspen-code",
-  "version": "26.4.2-build.8",
+  "version": "26.4.2-build.9",
   "author": {
     "name": "Aspen CRM"
   },
@@ -32,7 +32,7 @@
   },
   "mcpServers": {
     "aspen-docs": {
-      "url": "https://docs.aspencrm.ai/~gitbook/mcp"
+      "url": "https://docs.aspencrm.ai/mcp"
     }
   }
 }

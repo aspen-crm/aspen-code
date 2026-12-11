@@ -2,7 +2,7 @@
   "mcpServers": {
     "aspen-docs": {
       "type": "http",
-      "url": "https://docs.aspencrm.ai/~gitbook/mcp"
+      "url": "https://docs.aspencrm.ai/mcp"
     }
   }
 }

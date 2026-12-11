@@ -1,8 +1,8 @@
 # Metadata behavior the docs do not cover
 
 The attribute reference for list views and tabs is in the Aspen docs (`aspen-docs` MCP →
-`platform/component-types/list-view`, `…/tab`). This file holds only what is not in them, checked
-against the pinned release. Read it when a `list_view_p` or `tab_p` behaves unlike its JSON
+`current/platform/component-types/list-view`, `…/tab`). This file holds only what is not in them,
+checked against the pinned release. Read it when a `list_view_p` or `tab_p` behaves unlike its JSON
 suggests.
 
 ## Tabs

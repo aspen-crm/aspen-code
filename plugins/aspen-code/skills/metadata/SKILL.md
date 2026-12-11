@@ -74,14 +74,15 @@ instance directory's `AGENTS.md` owns paths and naming; the docs own each type's
 
 ## Docs pages
 
-Through `aspen-docs` (`searchDocumentation`, then `getPage`):
+Through `aspen-docs` (`search_aspen_documentation`, then
+`query_docs_filesystem_aspen_documentation` to read the `.mdx` file):
 
 | For | Page |
 |---|---|
-| Naming, namespaces, the common attributes | `https://docs.aspencrm.ai/platform` |
-| Where a file goes, `name` vs `extends`, overlays | `…/platform/introduction/managing-component-files` |
-| Field types, subtypes and their attributes (lookups, polyids, currency, picklists) | `…/platform/component-types/field` |
-| Object, object type, picklist, layout, list view, tab, tab collection, … | `…/platform/component-types/<type>` (e.g. `list-view`, `tab-collection`) |
+| Naming, namespaces, the common attributes | `https://docs.aspencrm.ai/current/platform/index` |
+| Where a file goes, `name` vs `extends`, overlays | `…/current/platform/introduction/managing-component-files` |
+| Field types, subtypes and their attributes (lookups, polyids, currency, picklists) | `…/current/platform/component-types/field` |
+| Object, object type, picklist, layout, list view, tab, tab collection, … | `…/current/platform/component-types/<type>` (e.g. `list-view`, `tab-collection`) |
 
 ## What the docs do not say
 
