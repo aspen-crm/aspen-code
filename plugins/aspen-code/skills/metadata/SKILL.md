@@ -86,9 +86,11 @@ Through `aspen-docs` (`search_aspen_documentation`, then
 
 ## What the docs do not say
 
-- **Retire, never delete.** Dropping a deployed custom child entry or deleting a deployed file
-  fails check-in ("Child components cannot be dropped"). A tab, tab collection, layout, list view,
-  object type or picklist item retires with `"active": false`, file kept. An object or field has
+- **Retire, never delete.** Dropping a deployed custom child entry from a component you save
+  fails check-in ("Child components cannot be dropped"). Deleting a deployed file removes
+  nothing: check-in skips a component the package leaves out, so it stays as deployed. A tab,
+  tab collection, layout, list view, object type or picklist item retires with
+  `"active": false`, file kept. An object or field has
   no `active` ("unknown fields: active"): once deployed it stays. A layout section, section field,
   list-view column or collection entry has no `active` either, but check-in lets it go: delete the
   entry to take it off a `_c` layout, list view or collection (a platform field too), or off a
@@ -126,6 +128,9 @@ Through `aspen-docs` (`search_aspen_documentation`, then
   `edit` and `view`; a `custom_code` section the record modes of the `layout_section_p` it names,
   not its own `render-modes`. A detail section limited to `["create", "edit"]` needs a `view`
   section beside it.
+- **A new picklist names its `scope`.** A field's own picklist is `"scope": "object_field"` with
+  `object` and `field` naming that field; one shared across fields is `"scope": "shared"`. Without
+  it the compile fails "missing field `scope`". An `extends` overlay leaves all three out.
 - **A `checkbox` `default-value` is a JSON boolean** (`false`).
 - **A polyid's `related-display-field` takes no `track-audit`**: check-in refuses it
   ("related-display-field '<field>' must not set track-audit").

@@ -40,6 +40,14 @@ The deploy can appear successful while leaving the code unchanged.
   working directory, so run from the instance directory; `--config-vars-file <FILE>` overrides it,
   and that file must exist. Check it lists every var; if unsure, say so in the deploy question
   below.
+- **A config var takes a value only once a saved or checked-in package declares it.** Before
+  that, an upload fails "Configuration variable <x> was not found." and leaves nothing staged.
+  Order for a new var: save the package that declares it, upload the values (`save-package` does
+  it from the file, or `aspen move upload-config-vars`), then `checkin-prep`, which refuses while
+  a declared `_c` var has no value ("these configuration variables have no value"). An upload is
+  refused while a check-in is in flight, a failed `checkin-prep` included. `clear-package` and
+  `checkin-clear` both erase staged values, so after a failed prep run `checkin-clear`, then
+  `save-package` (it uploads the file again) and `checkin-prep`.
 - **Required:** ask the human, naming the instance (`.aspen/config.toml`), the components going
   out and whether code is included, and wait for a yes. It changes a shared instance, and the
   components it creates can't be deleted yet. A user who already said to deploy this change has

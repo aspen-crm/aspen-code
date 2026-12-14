@@ -20,8 +20,9 @@ a live instance*.
     1: invalid leading byte (0x63) for component defined type
   ```
 - `rust/Cargo.lock` is committed and `aspen compile --rust` builds `--locked`. Date and decimal
-  math needs `jiff = "1"` and `rust_decimal = "1"` in `rust/Cargo.toml`. After adding any
-  dependency, run `cd rust && cargo update --workspace` and commit the lock.
+  math uses the SDK's re-exports (`use aspen_crm::{jiff, rust_decimal};`), which need no entry in
+  `rust/Cargo.toml`. After adding any dependency, run `cd rust && cargo update --workspace` and
+  commit the lock.
 - `aspen-crm` is pinned exactly (`=<version>`, the one this CLI ships); `aspen doctor`
   (`rust.sdk-pin`) flags anything else. Raise it and the two TypeScript packages together.
 - The samples here and in `trigger-patterns.rs` are for `aspen-crm` 0.3.0, the crate the pinned
@@ -97,6 +98,10 @@ the write. The ones that catch people out:
 | `picklist` / `object_ref` | `RecordFieldValue::PicklistObjectRef` |
 | `datetime` / `datetime` | `RecordFieldValue::Datetime` |
 
+An access control profile field reads as `AccessControlProfileRef`; a write takes it or
+`PicklistAccessControlProfileRef`. `SecurityProfileRef`, `PicklistStateRef` and
+`PicklistLifecycleRef` are not variants in the pinned SDK.
+
 A polyid always needs its discriminator, the field its `related-object-field` names, written
 beside it as `PicklistObjectRef` with the target object's name, even when `allowed-objects` has
 one entry. Without it the row fails.
@@ -126,6 +131,16 @@ records. A row the platform rejects (wrong variant, missing discriminator or req
 comes back inside `Ok`, in `.failures()`, where a bare `?` never sees it. Bind the result and turn
 its failures into an error, as `check_failures` in `trigger-patterns.rs` does.
 
+## The SDK's value types
+
+`aspen_crm::types::{Uuid, Timestamp, Date, Time, Decimal}` are thin wrappers for the field
+values: no serde, no `FromStr`, no `now()`, and only `Uuid` has `Display`. Parse, format,
+serialize and compute in the crates the SDK re-exports, at the versions it converts from:
+`use aspen_crm::{jiff, rust_decimal, uuid};`. Its `uuid` has `serde`; to derive serde on a `jiff`
+or `rust_decimal` type, add that crate with the `serde` feature to `rust/Cargo.toml` at major 1
+and update the lock as in "The crate". Convert at the SDK boundary with `From`/`TryFrom`:
+`aspen_crm::types::Uuid::from(uuid::Uuid::parse_str(s)?)`, `jiff::Timestamp::try_from(ts)?`.
+
 ## Dates and decimals
 
 Do date and decimal math in `jiff` and `rust_decimal`, then `.into()` the result for the field.
@@ -134,7 +149,7 @@ Add calendar units (`.days()`, `.months()`) to a date, never to a `Timestamp`:
 the error.
 
 ```rust
-use jiff::{Span, Timestamp};
+use aspen_crm::jiff::{self, Span, Timestamp};
 
 let due_date: aspen_crm::types::Date = Timestamp::now()
     .in_tz("UTC")
@@ -143,7 +158,7 @@ let due_date: aspen_crm::types::Date = Timestamp::now()
     .into();
 ```
 
-`Timestamp::now().into()` is a `Datetime` value. With `use rust_decimal::Decimal as Dec`,
+`Timestamp::now().into()` is a `Datetime` value. With `use aspen_crm::rust_decimal::Decimal as Dec`,
 `Dec::new(35, 2)` is 0.35.
 
 ## Picklist values

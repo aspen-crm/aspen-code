@@ -52,6 +52,13 @@ question, so the placement table's yes stands for it.
 
 - Its JavaScript runs in a hidden guest iframe (its own `window`, not a security boundary) and
   renders into a shadow root on the platform document.
+- **Size from the platform window.** The guest frame is hidden and zero-sized, so its
+  `window.innerHeight` and `innerWidth` are 0. Read `element.ownerDocument.defaultView`, and
+  contain wide content (`contain: inline-size`, `overflow: clip` on the root, a scroller inside)
+  so it scrolls within the page instead of scrolling the platform page sideways.
+- **No inline `style` attributes.** The platform CSP allows only nonce'd styles, so `style="…"`
+  in markup or `setAttribute('style', …)` is refused. Use the imported stylesheet's classes, or
+  set `element.style` properties (a React `style` prop does this).
 - The SDK exports `definePage`, `defineLayoutSection`, `@aspen-crm/sdk/navigation`,
   `@aspen-crm/sdk/request` and `@aspen-crm/sdk/tokens/*`, and no component library (`exports` in
   its `package.json`).
@@ -62,9 +69,13 @@ question, so the placement table's yes stands for it.
   platform URLs. An object's list, `/objects/:objectName`, needs `config.tabName` (a
   `tab_p` name), or its page errors "No active tab found"; a record,
   `/objects/:objectName/:recordId`, takes no `config`.
-- Records come from `POST /data/query` (`{ query }`) through `@aspen-crm/sdk/request`, which
-  answers `{ columns, rows }`, under the AQL rules in `server-code`'s `query-notes.md` (`LIMIT`
-  required, at most 1000; `OFFSET` at most 10000; `LONGTEXT()` for long text).
+- **Call the API only through `@aspen-crm/sdk/request`,** with a path below the API base
+  (`/data/query`, never `/api/v24.3/…`). The platform adds the session's CSRF token; a raw `fetch`
+  has none and fails `INVALID_CSRF_TOKEN`.
+- Records come from `POST /data/query` (`{ query }`), which answers `{ columns, rows, has_more }`:
+  read `rows`, and page with `LIMIT`/`OFFSET` while `has_more` is true. The AQL rules in
+  `server-code`'s `query-notes.md` apply (`LIMIT` required, at most 1000; `OFFSET` at most 10000;
+  `ORDER BY` on indexed or unique fields only; `LONGTEXT()` for long text).
 - **Picklist values stay technical; visible text is the item's metadata label.** Keep names such
   as `usd_p` in writes, predicates, comparisons and option values; options, cells, badges and
   read-only text show the item's `label`, read from `POST /describe/picklist_p` (there is no

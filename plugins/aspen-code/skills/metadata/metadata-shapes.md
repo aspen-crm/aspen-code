@@ -22,6 +22,8 @@ suggests.
   platform route.
 - A page tab's own name takes no dot (`budget_page_c`); an object tab's does
   (`<object>.<segment>`).
+- An object tab lists its list views in `list-views` ("missing field `list-views`" without it);
+  a list view names no tab ("unknown fields: tab").
 - A tab opens on its `default-list-view`, which must be one of its `list-views`. The tab's other
   active `list-views` appear, in order, only in the Saved Views panel (and at
   `?view=<list view name>`), so make the default the view people need daily.

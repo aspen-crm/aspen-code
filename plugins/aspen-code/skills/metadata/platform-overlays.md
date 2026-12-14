@@ -34,6 +34,15 @@ jq '{extensibility, locks}' metadata/platform/object_p/<object>.json
   extend the platform layout instead. A layout for your own object type on a platform object is
   fine.
 
+## Platform picklist items
+
+Relabel or retire a platform item with an overlay of its picklist whose `items` hold
+`{"extends": "<item>_p", "label": "…"}` or `{"extends": "<item>_p", "active": false}`; a copy of
+the item by `name` fails "does not match the expected namespace of custom". Read the picklist's
+`locks` first: `items` and an item's `active` are locked by default, so adding a `_c` item or
+retiring one works only where the picklist unlocks them. In a `stated` picklist (the default
+`sort-order`), an added `_c` item sorts after every platform item.
+
 ## `_p` fields an object type doesn't get
 
 Some attributes add hidden `_p` fields when you compile (a `currency` field adds `ccode_p` and

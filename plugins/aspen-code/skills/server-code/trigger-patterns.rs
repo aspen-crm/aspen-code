@@ -1,8 +1,7 @@
 //! Trigger patterns for the pinned release's `aspen-crm` and platform objects.
 //!
 //! A complete `src/lib.rs`. It builds as-is (`cargo build --release --locked`) against the crate
-//! `aspen init` scaffolds, given `jiff = "1"` and `rust_decimal = "1"` in `Cargo.toml` (then
-//! `cargo update --workspace`) and the registration below as `aspen.server.json`. Every entry there
+//! `aspen init` scaffolds, given the registration below as `aspen.server.json`. Every entry there
 //! needs its `impl` here, so drop the entries you do not copy. Copy the `helpers` block once, then
 //! the handler closest to your case. None has been deployed in this form.
 //!
@@ -34,8 +33,8 @@ use aspen_crm::services::query::SelectQueryRow;
 use aspen_crm::services::record::{BatchProcessed, InsertRequest, RecordInput, UpdateRequest};
 use aspen_crm::services::PlatformServices;
 use aspen_crm::types::{Decimal, Uuid};
-use jiff::{Span, Timestamp};
-use rust_decimal::Decimal as Dec;
+use aspen_crm::jiff::{self, Span, Timestamp};
+use aspen_crm::rust_decimal::Decimal as Dec;
 
 aspen_crm::entrypoints!(Entrypoints);
 
